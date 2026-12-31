@@ -1,8 +1,7 @@
 # Aether_Train
 
-Private. Training material, weights and results of three trials of step 03.17 of the
-[development plan](https://github.com/ecooorg/Aether/blob/main/docs/DEVELOPMENT_PLAN.md). Numbers and decisions are in its
-[results](https://github.com/ecooorg/Aether/blob/main/docs/RESULTS.md).
+Closed. Training material and records of three trials of networks made under an earlier development plan (closed on 2026-12-29).
+None of these networks is part of the agent. What the project is after now: [Goals](https://github.com/ecooorg/Aether/blob/main/docs/GOALS.md), section 0.
 
 | Trial | State |
 | --- | --- |
