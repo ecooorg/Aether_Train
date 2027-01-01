@@ -137,3 +137,17 @@ def test_upstream_runner_copy_is_byte_identical():
     expected = {row["path"]: row["blob"] for row in manifest["files"]}
     original = (root / "upstream" / "island" / "run.py").read_bytes()
     assert _git_blob_sha(original) == expected["island/run.py"]
+
+
+def test_forgetful_arm_resets_train_learning_and_world_memory_each_day():
+    agent = TrainIsland(19, memory=False)
+    senses = run.w.Island(19).senses()
+    agent.act(senses)
+    agent.core.learner.q[("state", "action")] = 1.0
+    agent.inducer.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),))
+    agent.visited.add((1, 1))
+    agent.act(senses | {"day": 2, "step": senses["step"] + 1})
+    assert not agent.core.learner.q
+    assert not agent.inducer.samples
+    assert (1, 1) not in agent.visited
+    assert "smelt" not in agent.acts

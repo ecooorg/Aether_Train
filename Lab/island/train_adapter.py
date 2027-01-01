@@ -447,7 +447,18 @@ class TrainIsland:
         if not self.memory and senses["day"] != self.day:
             self.core = TrainAgent(seed=self.seed + senses["day"])
             self.inducer = TransitionInducer()
+            self.visited.clear()
+            self.blocked.clear()
+            self.seen.clear()
+            self.cell_history.clear()
+            self.noise_cells.clear()
             self.pending.clear()
+            self.acts = tuple(VERBS)
+            self.previous_state = None
+            self.last_action = None
+            self.before = None
+            self._move_costs = defaultdict(lambda: deque(maxlen=30))
+            self._baseline_cost.clear()
         self.day = senses["day"]
         self._reward_transition(senses)
         self._update_senses(senses)

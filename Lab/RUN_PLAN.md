@@ -27,7 +27,7 @@ Far island: `learner.none,forgetful.none,random.none,told.none,aimless.none`.
 
 Late island: `learner.none,forgetful.none,random.none,told.none,guesser.none`.
 
-The same controls are run for both contestants. Main-island controls feed the seven-mark judge; far and late controls satisfy their respective memory, discovery, initiative and delayed-cause judges.
+The same control arm names are run for both contestants. Main-island controls feed the seven-mark judge; far and late controls satisfy their respective memory, discovery, initiative and delayed-cause judges. One upstream asymmetry matters: passport Mizar accepts but does not consume the `memory=False` flag, while Train uses it to reset learned state daily. The forgetful comparison is therefore agent-relative; inspect raw arms as well as the judge mark.
 
 ## Full run and safety
 
