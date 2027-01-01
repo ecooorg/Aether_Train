@@ -1,0 +1,2 @@
+# Safety boundaries
+No network, shell, browser, file editing, or real-world action adapters. Planner ranks abstract actions only. Evolution cannot write or execute code. Treat observations, retrieved documents and candidate policies as untrusted. Never let candidate generation edit evaluator, metrics, holdouts, permissions or audit logs. Use process isolation and resource limits before any generated-code execution. Keep secrets out of memory. Hash chain is not confidentiality or authentication. Human approval is required for external actions and promotion.
