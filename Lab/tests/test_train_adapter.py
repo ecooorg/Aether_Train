@@ -35,8 +35,10 @@ def test_train_adapter_uses_the_expected_agent_contract():
     before = len(agent.core.episodic.records())
     agent.restore(saved)
     assert len(agent.core.episodic.records()) == before
+    previous_state, selected_action = agent.previous_state, agent.last_action
     agent.act(senses | {"offers": (("smelt", "held"),), "kiln": True})
     assert "smelt" in agent.acts
+    assert (agent.core.learner.key(previous_state), selected_action) in agent.core.learner.q
 
 
 def test_train_adapter_runs_on_all_three_frozen_world_types():

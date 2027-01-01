@@ -261,9 +261,10 @@ class TrainIsland:
                     reward += .8
         state = self._flat_state(senses)
         if self.previous_state is not None:
-            names = self._action_names(self._candidates(senses))
+            next_actions = self._candidates(senses)
             try:
-                self.core.learn(self.previous_state, repr(action), reward, state, names, done=False, family="island")
+                self.core.learn(self.previous_state, action, reward, state, next_actions,
+                                done=False, family="island")
             except (ValueError, TypeError):
                 pass
         self._update_number += 1
