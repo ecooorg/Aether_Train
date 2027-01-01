@@ -1,9 +1,9 @@
-name: Aether Core tests
+name: Train tests
 on:
   push:
-    paths: ["aether_cognitive_core_v2/**"]
+    paths: ["Train/**"]
   pull_request:
-    paths: ["aether_cognitive_core_v2/**"]
+    paths: ["Train/**"]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -11,5 +11,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
-      - run: python -m pip install -e "./aether_cognitive_core_v2[dev]"
-      - run: pytest aether_cognitive_core_v2/tests
+      - run: python -m pip install -e "./Train[dev]"
+      - run: pytest Train/tests

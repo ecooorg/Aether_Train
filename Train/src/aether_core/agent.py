@@ -22,16 +22,20 @@ class TrainAgent:
     def observe(self,observation):
         record=self.episodic.append(observation); self.world.ingest(observation); return record
     def act(self,state,actions,explore=True): return self.learner.choose(state,actions,explore)
+    def decide(self,actions): return self.planner.choose(actions)
     def learn(self,state,action,reward,next_state=None,next_actions=(),done=False,family="default"):
         self.learner.update(state,action,reward,next_state,next_actions,done)
-        replayed=self.learner.replay(4)
-        self.causal.record_intervention(action,reward>0)
+        replayed=self.learner.replay(4); self.causal.record_intervention(action,reward>0)
         self.curriculum.record(family,reward); self.learning_steps+=1
         return {"replayed":replayed,"curriculum_difficulty":self.curriculum.difficulty(family)}
     def predict(self,action,outcome,confidence): return Prediction(action,outcome,confidence)
     def score_prediction(self,prediction,correct): self.self_model.record(prediction,correct)
+    def learn_prediction(self,prediction,correct): return self.score_prediction(prediction,correct)
     def status(self):
         return {"name":"Train","version":"0.2.0","episodes":len(self.episodic.records()),
                 "memory_integrity":self.episodic.verify(),"learning_steps":self.learning_steps,
                 "policy_entries":len(self.learner.q),"replay_entries":len(self.learner.replay_buffer),
                 "skills":len(self.skills.skills),"brier_score":self.self_model.brier_score()}
+
+# Backward-compatible alias for the initial Cognitive Core API.
+AetherAgent = TrainAgent
