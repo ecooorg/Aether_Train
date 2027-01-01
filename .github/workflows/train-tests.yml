@@ -21,7 +21,10 @@ jobs:
       - run: pytest Train/tests
       - run: train-agent status
       - run: train-agent benchmark --episodes 300 --seeds 20 | tee train-benchmark.json
+      - run: train-agent council-benchmark --episodes 300 --seeds 20 --specialists 3 | tee train-council-benchmark.json
       - uses: actions/upload-artifact@v4
         with:
-          name: train-benchmark-${{ matrix.python-version }}-${{ github.sha }}
-          path: train-benchmark.json
+          name: train-benchmarks-${{ matrix.python-version }}-${{ github.sha }}
+          path: |
+            train-benchmark.json
+            train-council-benchmark.json
