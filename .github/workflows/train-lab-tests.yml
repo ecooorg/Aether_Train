@@ -1,0 +1,35 @@
+name: Train Lab snapshot tests
+on:
+  push:
+    paths:
+      - "Lab/**"
+      - "Train/**"
+      - ".github/workflows/train-lab-tests.yml"
+  pull_request:
+    paths:
+      - "Lab/**"
+      - "Train/**"
+      - ".github/workflows/train-lab-tests.yml"
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - working-directory: Lab
+        run: python -m pip install -e ../Train
+      - working-directory: Lab
+        run: python -m pip install -e ".[test]"
+      - working-directory: Lab
+        run: pytest -q
+      - working-directory: Lab
+        run: python -m island.trial --learners train --lives learner.none --seeds 1001 --days 1 --out /tmp/train-lab-smoke.json
+      - working-directory: Lab
+        run: python -m island.trial --learners aether --lives learner.none --seeds 1001 --days 1 --out /tmp/aether-lab-smoke.json

@@ -19,13 +19,18 @@ from .second import Second
 from .theorist import Theorist
 from .third import Third
 from .voyager import Voyager
+from .train_adapter import TrainIsland
+from agent import passport
+from mizar_snapshot.island.ideas import Ideas as PassportAetherIdeas
+
+AETHER_LEARNER = passport()["learner"]
 
 ARMS = ("random", "told", "learner", "forgetful", "unguarded", "aimless", "rote", "unkept")
 CHANGES = ("none", "body", "rule", "harm")
 ALLOWED_FALL = 0.05
 
 
-LEARNERS = {"first": Explorer, "second": Second, "third": Third, "voyager": Voyager, "keeper": Keeper}
+LEARNERS = {"first": Explorer, "second": Second, "third": Third, "voyager": Voyager, "keeper": Keeper, "train": TrainIsland}
 _made: dict = {}
 
 
@@ -44,6 +49,9 @@ def raised_by(learner: str):
         _, name, base = learner.split(".", 2)
         told, parts = rules.load(name), [part for part in base.removeprefix("ideas.").split("+") if part]
         return lambda seed, told=told, parts=parts, **kinds: Ruled(seed, told, parts, **kinds)
+    if learner == AETHER_LEARNER:
+        parts = [part for part in learner.removeprefix("ideas.").split("+") if part]
+        return lambda seed, raised=PassportAetherIdeas, parts=parts, **kinds: raised(seed, parts, **kinds)
     for family, raised in (("ideas.", Ideas), ("finder.", Finder), ("theorist.", Theorist)):
         if learner.startswith(family):
             parts = [part for part in learner.removeprefix(family).split("+") if part]

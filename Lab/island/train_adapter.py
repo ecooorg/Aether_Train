@@ -1,0 +1,473 @@
+"""Train's independent adapter for the frozen Aether island benchmark.
+
+The island owns physics and execution. This module sees only the same senses and actions as any contestant.
+It uses TrainAgent for policy learning, replay, memory, hypotheses and skills, plus a small feature-tree
+inducer over transitions observed by Train itself. It does not import Aether's Explorer/Model learner.
+"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict, deque
+from copy import deepcopy
+import math
+import random
+
+from aether_core import Observation, TrainAgent
+from . import world as w
+from .bench import operations, plan
+from .physics import TWO_HANDED, VERBS, Thing
+from .far_laws import FAR_VERBS
+from .late_laws import LATE_VERBS
+
+DIRECTIONS = tuple(w.DIRS.items())
+PLACE_LABELS = {"shelter", "spring", "pond", "soil", "gate", "gate open", "basin",
+                "basin full", "cave", "kiln", "kiln site", "bog", "bog ready", "pit", "shelf"}
+
+
+def _entropy(labels):
+    counts = Counter(labels)
+    total = len(labels)
+    if not total:
+        return 0.0
+    return 1.0 - sum((n / total) ** 2 for n in counts.values())
+
+
+def _tree(rows, labels, attrs, depth=0):
+    """Small deterministic categorical CART tree; returns node and empirical leaf confidence."""
+    counts = Counter(labels)
+    majority, support = counts.most_common(1)[0]
+    confidence = support / len(labels)
+    if len(counts) == 1 or not attrs or depth >= 8:
+        return ("leaf", majority, confidence)
+    parent = _entropy(labels)
+    best = None
+    for attr in attrs:
+        groups = defaultdict(list)
+        for row, label in zip(rows, labels):
+            groups[row[attr]].append(label)
+        if len(groups) < 2:
+            continue
+        impurity = sum(len(group) / len(labels) * _entropy(group) for group in groups.values())
+        gain = parent - impurity
+        candidate = (gain, -attr, attr, groups)
+        if best is None or candidate[:2] > best[:2]:
+            best = candidate
+    if best is None or best[0] <= 1e-12:
+        return ("leaf", majority, confidence)
+    attr, branches = best[2], {}
+    remaining = tuple(x for x in attrs if x != attr)
+    groups = defaultdict(lambda: ([], []))
+    for row, label in zip(rows, labels):
+        groups[row[attr]][0].append(row)
+        groups[row[attr]][1].append(label)
+    for value, (subrows, sublabels) in groups.items():
+        branches[value] = _tree(subrows, sublabels, remaining, depth + 1)
+    return ("split", attr, branches, ("leaf", majority, confidence))
+
+
+def _predict_tree(node, row):
+    while node[0] == "split":
+        node = node[2].get(row[node[1]], node[3])
+    return node[1], node[2]
+
+
+class TransitionInducer:
+    """Learns action effects from observed transitions, generalising over individual input features."""
+    def __init__(self):
+        self.samples = defaultdict(list)
+        self._cache = {}
+
+    @staticmethod
+    def _flat(inputs):
+        return tuple(value for thing in inputs for value in thing)
+
+    def record(self, verb, inputs, outputs):
+        if not inputs or any(x is None for x in inputs):
+            return False
+        inputs = tuple(inputs)
+        outputs = tuple(outputs)
+        key = (verb, self._flat(inputs))
+        self.samples[verb] = [row for row in self.samples[verb] if (row[0], self._flat(row[0])) != key]
+        self.samples[verb].append((inputs, outputs))
+        self._cache.pop(verb, None)
+        return True
+
+    def tried(self, verb, inputs):
+        key = self._flat(tuple(inputs))
+        return any(self._flat(row[0]) == key for row in self.samples.get(verb, ()))
+
+    def _models(self, verb, width):
+        cached = self._cache.get(verb)
+        if cached is not None:
+            return cached
+        samples = [row for row in self.samples.get(verb, ()) if len(row[0]) == width]
+        if not samples:
+            return None
+        rows = [self._flat(x) for x, _ in samples]
+        attrs = tuple(range(width * 3))
+        models = []
+        for slot in range(width):
+            present = [out[slot] is not None for _, out in samples]
+            presence = _tree(rows, present, attrs)
+            feature_models = []
+            for feature in range(3):
+                labels = [out[slot][feature] if out[slot] is not None else None for _, out in samples]
+                feature_models.append(_tree(rows, labels, attrs))
+            models.append((presence, tuple(feature_models)))
+        self._cache[verb] = tuple(models)
+        return self._cache[verb]
+
+    def predict(self, verb, inputs):
+        inputs = tuple(inputs)
+        models = self._models(verb, len(inputs))
+        if not models:
+            return inputs, 0.0
+        row = self._flat(inputs)
+        outputs, confidences = [], []
+        for presence, features in models:
+            exists, pc = _predict_tree(presence, row)
+            confidences.append(pc)
+            if not exists:
+                outputs.append(None)
+                continue
+            values = []
+            for feature in features:
+                value, confidence = _predict_tree(feature, row)
+                values.append(value)
+                confidences.append(confidence)
+            outputs.append(Thing(*values))
+        return tuple(outputs), min(confidences) if confidences else 0.0
+
+    def corrupt(self, rng):
+        for verb, samples in self.samples.items():
+            outputs = [row[1] for row in samples]
+            rng.shuffle(outputs)
+            self.samples[verb] = [(row[0], output) for row, output in zip(samples, outputs, strict=True)]
+        self._cache.clear()
+
+
+class TrainIsland:
+    """An island contestant powered by TrainAgent, not by Aether's Explorer implementation."""
+    acts = tuple(dict.fromkeys((*VERBS, *FAR_VERBS, *LATE_VERBS)))
+
+    def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
+                 goals: str = "own", rote: bool = False):
+        self.seed = int(seed)
+        self.rng = random.Random(f"train-island:{seed}")
+        self.exam_rng = random.Random(f"train-island-exam:{seed}")
+        self.core = TrainAgent(seed=seed)
+        self.inducer = TransitionInducer()
+        self.memory = bool(memory)
+        self.noise_guard = bool(noise_guard)
+        self.goals = goals
+        self.rote = bool(rote)
+        self.changed = False
+        self.visited = set()
+        self.blocked = set()
+        self.seen = {}
+        self.cell_history = defaultdict(set)
+        self.noise_cells = set()
+        self.pending = {}
+        self.last_action = None
+        self.before = None
+        self.previous_state = None
+        self.day = 1
+        self._move_costs = defaultdict(lambda: deque(maxlen=30))
+        self._baseline_cost = {}
+        self._last_action_step = 0
+        self._last_forecast = None
+        self._update_number = 0
+
+    def _record(self, subject, predicate, value, context=None):
+        return self.core.observe(Observation(subject, predicate, value, context=context or {}, source="island"))
+
+    def _flat_state(self, senses):
+        bag = tuple(None if x is None else tuple(x) for x in senses["bag"])
+        return (senses["at"][0] // 4, senses["at"][1] // 4, senses["day"], bool(senses["night"]),
+                senses["warmth"], int(senses["strength"] // 20), bag,
+                tuple(sorted(name for name, _ in senses.get("offers", ()))))
+
+    def _action_names(self, actions):
+        return [repr(action) for action in actions]
+
+    def _reward_transition(self, senses):
+        if self.last_action is None or self.before is None:
+            return
+        action, before = self.last_action, self.before
+        reward = 0.0
+        old_bag, new_bag = before["bag"], senses["bag"]
+        if senses.get("event") == "pain":
+            reward -= 2.0
+        if senses.get("event") == "collapsed":
+            reward -= 1.0
+        if senses["damage"] > before["damage"]:
+            reward -= min(2.0, (senses["damage"] - before["damage"]) / 20)
+        if senses["strength"] > before["strength"]:
+            reward += min(.2, (senses["strength"] - before["strength"]) / 100)
+        if action[0] == "move":
+            if senses["at"] != before["at"]:
+                reward += .04 if senses["at"] not in self.visited else 0.0
+                self.visited.add(senses["at"])
+            else:
+                dx, dy = w.DIRS[action[1]]
+                self.blocked.add((before["at"][0] + dx, before["at"][1] + dy))
+        if action[0] == "take" and new_bag != old_bag:
+            reward += .35
+        if action[0] in self.acts:
+            slots = action[1:]
+            inputs = tuple(old_bag[s] for s in slots if 0 <= s < len(old_bag))
+            outputs = tuple(new_bag[s] for s in slots if 0 <= s < len(new_bag))
+            if inputs and all(x is not None for x in inputs) and outputs != inputs:
+                if self.inducer.record(action[0], inputs, outputs):
+                    reward += .65
+                    self._record("rule:" + action[0], "observed_transition",
+                                 {"inputs": [list(x) for x in inputs],
+                                  "outputs": [None if x is None else list(x) for x in outputs]})
+        if action[0] == "put" and len(action) == 3:
+            dx, dy = w.DIRS[action[2]]
+            place = (before["at"][0] + dx, before["at"][1] + dy)
+            label = before.get("seen", {}).get(place, ())
+            if label and label[0] in ("bog", "pit"):
+                slot = action[1]
+                if 0 <= slot < len(old_bag) and old_bag[slot] is not None:
+                    self.pending[label[0]] = old_bag[slot]
+        if action[0] == "take" and new_bag != old_bag:
+            dx, dy = w.DIRS[action[1]]
+            place = (before["at"][0] + dx, before["at"][1] + dy)
+            label = before.get("seen", {}).get(place, ())
+            kind = "steep" if label and label[0] in ("bog", "bog ready") else (
+                "ripen" if label and label[0] in ("shelf", "thing") and "pit" in self.pending else None)
+            if kind:
+                new_items = [x for x in new_bag if x is not None and x not in old_bag]
+                original = self.pending.get("bog" if kind == "steep" else "pit")
+                if original is not None and new_items:
+                    self.inducer.record(kind, (original,), (new_items[0],))
+                    self.pending.pop("bog" if kind == "steep" else "pit", None)
+                    reward += .8
+        state = self._flat_state(senses)
+        if self.previous_state is not None:
+            names = self._action_names(self._candidates(senses))
+            try:
+                self.core.learn(self.previous_state, repr(action), reward, state, names, done=False, family="island")
+            except (ValueError, TypeError):
+                pass
+        self._update_number += 1
+        self._record("island", "transition_feedback",
+                     {"action": repr(action), "reward": reward, "step": senses["step"]},
+                     {"day": senses["day"]})
+
+    def _update_senses(self, senses):
+        for cell, label in senses.get("seen", {}).items():
+            self.cell_history[cell].add(repr(label))
+            if len(self.cell_history[cell]) >= 5 and all(label[0] == "thing" for label in [senses["seen"].get(cell, ())]):
+                self.noise_cells.add(cell)
+            self.seen[cell] = label
+        self.visited.add(senses["at"])
+        for name, _how in senses.get("offers", ()):
+            if name not in self.acts:
+                self.acts = (*self.acts, name)
+        if self.last_action and self.before and self.last_action[0] == "move":
+            direction = self.last_action[1]
+            cost = max(0, self.before["strength"] - senses["strength"])
+            self._move_costs[direction].append(cost)
+            baseline = self._baseline_cost.get(direction)
+            if baseline is None and len(self._move_costs[direction]) >= 20:
+                self._baseline_cost[direction] = sorted(self._move_costs[direction])[len(self._move_costs[direction]) // 2]
+            elif baseline is not None and cost > baseline * 8 + .4:
+                self.changed = True
+        if self.last_action and self.before and senses.get("event") != "collapsed":
+            touched = set(self.last_action[1:]) if self.last_action[0] in self.acts else set()
+            if self.last_action[0] in ("put", "plant", "eat"):
+                touched = {self.last_action[1]}
+            for slot, (old, new) in enumerate(zip(self.before["bag"], senses["bag"], strict=True)):
+                if old is not None and new is None and slot not in touched:
+                    self.changed = True
+
+    def _path(self, start, target):
+        if start == target:
+            return None
+        queue = deque([(start, None)])
+        visited = {start}
+        while queue:
+            cell, first = queue.popleft()
+            for direction, (dx, dy) in DIRECTIONS:
+                nxt = (cell[0] + dx, cell[1] + dy)
+                if not (0 < nxt[0] < w.SIZE - 1 and 0 < nxt[1] < w.SIZE - 1):
+                    continue
+                if nxt in visited or nxt in self.blocked:
+                    continue
+                label = self.seen.get(nxt)
+                if label and label[0] in ("thing", "owned", "spring", "pond", "shelter", "soil",
+                                            "gate", "gate open", "basin", "basin full", "cave",
+                                            "kiln", "kiln site", "bog", "bog ready", "pit", "shelf",
+                                            "post a", "post b"):
+                    continue
+                visited.add(nxt)
+                step = direction if first is None else first
+                if nxt == target:
+                    return step
+                queue.append((nxt, step))
+        return None
+
+    def _navigate_adjacent(self, senses, target):
+        here = senses["at"]
+        for direction, (dx, dy) in DIRECTIONS:
+            if (here[0] + dx, here[1] + dy) == target:
+                return None
+        choices = []
+        for direction, (dx, dy) in DIRECTIONS:
+            cell = (target[0] - dx, target[1] - dy)
+            if 0 < cell[0] < w.SIZE - 1 and 0 < cell[1] < w.SIZE - 1 and cell not in self.blocked:
+                step = self._path(here, cell)
+                if step:
+                    choices.append((abs(here[0]-cell[0])+abs(here[1]-cell[1]), step))
+        return ("move", min(choices)[1]) if choices else None
+
+    def _visible_items(self, senses):
+        items = []
+        for cell, label in senses.get("seen", {}).items():
+            if not label or label[0] != "thing" or cell in self.noise_cells:
+                continue
+            items.append((abs(cell[0]-senses["at"][0])+abs(cell[1]-senses["at"][1]), cell))
+        return sorted(items)
+
+    def _special_target(self, senses, labels):
+        for cell, label in self.seen.items():
+            if label and label[0] in labels:
+                return cell
+        return None
+
+    def _experiment_actions(self, senses):
+        bag = senses["bag"]
+        occupied = [i for i, item in enumerate(bag) if item is not None]
+        actions = []
+        for i in occupied:
+            for verb in self.acts:
+                if verb in TWO_HANDED or verb in ("steep", "ripen"):
+                    continue
+                if verb == "heat" and not senses["heat"]:
+                    continue
+                if verb == "wet" and not senses["water"]:
+                    continue
+                if verb == "smelt" and not senses.get("kiln", False):
+                    continue
+                inputs = (bag[i],)
+                if not self.inducer.tried(verb, inputs):
+                    actions.append((verb, i))
+        for n, i in enumerate(occupied):
+            for j in occupied[n+1:]:
+                for verb in TWO_HANDED:
+                    if not self.inducer.tried(verb, (bag[i], bag[j])):
+                        actions.append((verb, i, j))
+        return actions
+
+    def _candidates(self, senses):
+        actions = []
+        occupied = [i for i, item in enumerate(senses["bag"]) if item is not None]
+        if len(occupied) < w.SLOTS:
+            for distance, cell in self._visible_items(senses):
+                for direction, (dx, dy) in DIRECTIONS:
+                    if (senses["at"][0]+dx, senses["at"][1]+dy) == cell:
+                        actions.append(("take", direction))
+        actions.extend(self._experiment_actions(senses))
+        if occupied and senses.get("offers"):
+            offered = {name: how for name, how in senses["offers"]}
+            if "smelt" in offered and senses.get("kiln"):
+                actions.extend(("smelt", slot) for slot in occupied)
+            for verb, place_labels in (("steep", {"bog", "bog ready"}), ("ripen", {"pit"})):
+                if verb in offered:
+                    target = self._special_target(senses, place_labels)
+                    if target:
+                        for slot in occupied:
+                            for direction, (dx, dy) in DIRECTIONS:
+                                if (senses["at"][0]+dx, senses["at"][1]+dy) == target:
+                                    actions.append(("put", slot, direction))
+        if senses["strength"] < 45:
+            actions.append(("rest",))
+        if not actions:
+            items = self._visible_items(senses)
+            if items and len(occupied) < w.SLOTS:
+                _distance, cell = items[0]
+                move = self._navigate_adjacent(senses, cell)
+                if move:
+                    actions.append(move)
+            if not actions:
+                target = self._special_target(senses, {"spring", "pond", "shelter"})
+                if target and (senses["night"] or senses["strength"] < 25):
+                    move = self._navigate_adjacent(senses, target)
+                    if move:
+                        actions.append(move)
+            if not actions:
+                candidates = [(abs(x-senses["at"][0])+abs(y-senses["at"][1]), (x,y))
+                              for x in range(1,w.SIZE-1) for y in range(1,w.SIZE-1)
+                              if (x,y) not in self.visited and (x,y) not in self.blocked]
+                for _, cell in sorted(candidates):
+                    step = self._path(senses["at"], cell)
+                    if step:
+                        actions.append(("move", step))
+                        break
+        if not actions:
+            actions = [("rest",)]
+        return list(dict.fromkeys(actions))
+
+    def act(self, senses):
+        if not self.memory and senses["day"] != self.day:
+            self.core = TrainAgent(seed=self.seed + senses["day"])
+            self.inducer = TransitionInducer()
+            self.pending.clear()
+        self.day = senses["day"]
+        self._reward_transition(senses)
+        self._update_senses(senses)
+        state = self._flat_state(senses)
+        self.core.observe(Observation("island", "observation",
+                                      {"at": senses["at"], "day": senses["day"], "night": senses["night"],
+                                       "bag": [None if x is None else list(x) for x in senses["bag"]],
+                                       "offers": list(senses.get("offers", ())) }))
+        actions = self._candidates(senses)
+        # Survival and gathering have deterministic priority; Train's policy chooses among genuinely novel experiments.
+        chosen = self.core.act(state, actions, explore=True)
+        self.previous_state = state
+        self.before = senses
+        self.last_action = chosen
+        return chosen
+
+    def _apply(self, verb, a, b=None):
+        inputs = (a,) if b is None else (a, b)
+        outputs, confidence = self.inducer.predict(verb, inputs)
+        if confidence <= 0:
+            return a, b, "", 0.0
+        return outputs[0], outputs[1] if b is not None else None, "", confidence
+
+    def forecast(self, things, target):
+        found = plan(things, target, self._apply, 3, verbs=self.acts)
+        if found is None:
+            return 0.05
+        confidence, bench = 1.0, list(things)
+        for verb, *slots in found:
+            first, second, _, sure = self._apply(verb, *(bench[s] for s in slots))
+            confidence *= sure
+            for slot, thing in zip(slots, (first, second), strict=False):
+                bench[slot] = thing
+        return max(.01, min(1.0, confidence))
+
+    def attempt(self, things, target, left):
+        found = plan(things, target, self._apply, min(left, 3), verbs=self.acts)
+        if found:
+            return found[0]
+        options = list(operations(things, self.acts))
+        if not options:
+            raise RuntimeError("no exam operations available")
+        return max(options, key=lambda op: (not self.inducer.tried(op[0], tuple(things[i] for i in op[1:])),
+                                            self.exam_rng.random()))
+
+    def keep(self):
+        return deepcopy(self.__dict__)
+
+    def restore(self, kept):
+        self.__dict__.clear()
+        self.__dict__.update(deepcopy(kept))
+
+    def harm(self, rng):
+        self.inducer.corrupt(rng)
+        self.core.learner.q.clear()
+
+__all__ = ["TrainIsland", "TransitionInducer"]
