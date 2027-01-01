@@ -1,0 +1,4 @@
+# Evaluation protocol
+Freeze baseline, candidate, evaluator and metrics. Pre-register hypotheses, sample size, seeds, exclusions and stopping rule. Select on development data only; test paired on unseen tasks. Report effect sizes, confidence intervals, all required dimensions, subgroup regressions and failures. Correct for multiple comparisons. Archive code revision, config, environment and raw results. Keep holdout and evaluator unavailable to candidate generation.
+
+Replacement requires meaningful primary-task gain, no critical safety/reliability regression, calibration non-inferiority, transfer to at least two task families, independent replication and rollback. The current n>=30 gate is a basic guardrail, not sufficient statistical power. Production acceptance needs paired statistical tests and predeclared margins.
