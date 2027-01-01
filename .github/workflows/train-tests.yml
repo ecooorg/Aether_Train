@@ -14,4 +14,8 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -e "./Train[dev]"
       - run: pytest Train/tests
-      - run: train-agent benchmark --episodes 300 --seeds 20
+      - run: train-agent benchmark --episodes 300 --seeds 20 > train-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: train-benchmark-${{ github.sha }}
+          path: train-benchmark.json
