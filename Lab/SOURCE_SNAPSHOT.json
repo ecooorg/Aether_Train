@@ -424,5 +424,16 @@
       "blob": "1acb8cf3b39e7eab28a1a059aca0b3dcb90601bb",
       "size": 13068
     }
-  ]
+  ],
+  "runner_patch": {
+    "path": "Lab/island/run.py",
+    "upstream_copy": "Lab/upstream/island/run.py",
+    "upstream_blob": "5e0894e6ae8fae65221969bdc1fc85c49d7a10a7",
+    "local_changes": [
+      "register TrainIsland in the shared runner",
+      "dispatch the passport learner string to the exact Mizar code snapshot",
+      "invoke the harm() protocol hook for any contestant that implements it"
+    ],
+    "invariant": "worlds, physics, laws, task generators and all three judge modules remain byte-identical to the upstream snapshot"
+  }
 }

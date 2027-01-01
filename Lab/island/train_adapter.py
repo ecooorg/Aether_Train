@@ -152,6 +152,14 @@ class TransitionInducer:
             outputs.append(Thing(*values))
         return tuple(outputs), min(confidences) if confidences else 0.0
 
+    def predict_exact(self, verb, inputs):
+        inputs = tuple(inputs)
+        key = self._flat(inputs)
+        for sample_inputs, outputs in reversed(self.samples.get(verb, ())):
+            if len(sample_inputs) == len(inputs) and self._flat(sample_inputs) == key:
+                return outputs, 1.0
+        return inputs, 0.0
+
     def corrupt(self, rng):
         for verb, samples in self.samples.items():
             outputs = [row[1] for row in samples]
@@ -400,7 +408,16 @@ class TrainIsland:
                                     actions.append(("put", slot, direction))
         if senses["strength"] < 45:
             actions.append(("rest",))
-        if not actions:
+        if not actions and self.goals == "chance":
+            moves = []
+            x, y = senses["at"]
+            for direction, (dx, dy) in DIRECTIONS:
+                cell = (x + dx, y + dy)
+                if 0 < cell[0] < w.SIZE - 1 and 0 < cell[1] < w.SIZE - 1 and cell not in self.blocked:
+                    moves.append(("move", direction))
+            if moves:
+                actions.append(self.rng.choice(moves))
+        if not actions and self.goals != "chance":
             items = self._visible_items(senses)
             if items and len(occupied) < w.SLOTS:
                 _distance, cell = items[0]
@@ -449,7 +466,8 @@ class TrainIsland:
 
     def _apply(self, verb, a, b=None):
         inputs = (a,) if b is None else (a, b)
-        outputs, confidence = self.inducer.predict(verb, inputs)
+        outputs, confidence = (self.inducer.predict_exact(verb, inputs) if self.rote
+                                else self.inducer.predict(verb, inputs))
         if confidence <= 0:
             return a, b, "", 0.0
         return outputs[0], outputs[1] if b is not None else None, "", confidence
@@ -473,8 +491,9 @@ class TrainIsland:
         options = list(operations(things, self.acts))
         if not options:
             raise RuntimeError("no exam operations available")
+        rng = random.Random(f"{self.seed}:{tuple(things)}:{target}:{left}")
         return max(options, key=lambda op: (not self.inducer.tried(op[0], tuple(things[i] for i in op[1:])),
-                                            self.exam_rng.random()))
+                                            rng.random()))
 
     def keep(self):
         return deepcopy(self.__dict__)

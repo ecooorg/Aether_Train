@@ -22,7 +22,7 @@ This directory is an isolated, version-pinned copy of the island benchmark maint
 
 ## Full paired comparison
 
-The root workflow `.github/workflows/train-island-compare.yml` runs both contestants on all three worlds with the same controls and unchanged Aether judges. It uses 32 fresh main-island seeds checked against the Aether-data seed ledger and the fixed far/late seed ranges required by those judges. Agent execution is network-isolated and receives an empty environment. Raw lives and judge reports are retained as a workflow artifact. See `RUN_PLAN.md`.
+The root workflow `.github/workflows/train-island-compare.yml` runs both contestants on all three worlds with the same controls and unchanged Aether judges. It uses 32 fresh main-island seeds checked against the Aether-data seed ledger and the fixed far/late seed ranges required by those judges. Agent execution is network-isolated and receives an empty environment. Raw lives and judge reports are retained as a workflow artifact. See `RUN_PLAN.md` and `ADAPTER_PATCHES.md`.
 
 The far/late seed ranges are pre-existing Aether judged suites, not new holdouts. The main-island series is the fresh independent paired check.
 

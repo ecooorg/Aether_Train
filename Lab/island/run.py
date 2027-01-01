@@ -139,7 +139,7 @@ def life(arm: str, seed: int, change: str | None = None, days: int = w.WEEK, day
     senses, exams, noticed = island.senses(), {}, None
     for step in range(1, steps + 1):
         senses = island.step(agent.act(senses))
-        if change == "harm" and step == harm_at and isinstance(agent, Explorer):
+        if change == "harm" and step == harm_at and hasattr(agent, "harm"):
             agent.harm(random.Random(seed))
         if noticed is None and agent.changed:
             noticed = step

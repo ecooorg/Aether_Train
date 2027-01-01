@@ -1,5 +1,6 @@
 import hashlib
 import json
+import random
 from pathlib import Path
 
 from island import run, far_run, late_run
@@ -83,3 +84,56 @@ def test_mizar_agent_snapshot_matches_passport_commit_inventory():
     for rel in ("island/ideas.py", "island/second.py", "island/third.py", "island/bench.py"):
         data = (root / "mizar_snapshot" / rel).read_bytes()
         assert _git_blob_sha(data) == expected[rel], rel
+
+
+def test_rote_control_does_not_generalise_unseen_inputs():
+    model = TransitionInducer()
+    model.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),))
+    model.record("wet", (Thing(1, 2, 0),), (Thing(1, 2, 6),))
+    learner = TrainIsland(4)
+    rote = TrainIsland(4, rote=True)
+    learner.inducer = model
+    rote.inducer = model
+    unseen = Thing(4, 3, 0)
+    assert learner._apply("wet", unseen)[0] == Thing(4, 3, 6)
+    assert rote._apply("wet", unseen)[0] == unseen
+
+
+def test_aimless_control_uses_random_exploration_instead_of_frontier_navigation():
+    senses = {"at": (8, 8), "bag": [None] * 5, "seen": {}, "strength": 100,
+              "offers": (), "night": False, "heat": False, "water": False,
+              "kiln": False, "day": 1, "warmth": "warm"}
+    differs = False
+    for seed in range(12):
+        purposeful = TrainIsland(seed, goals="own")._candidates(senses)
+        aimless = TrainIsland(seed, goals="chance")._candidates(senses)
+        if purposeful != aimless:
+            differs = True
+            break
+    assert differs
+
+
+def test_harm_hook_and_exam_attempt_are_deterministic():
+    agent = TrainIsland(12)
+    agent.core.learner.q[("state", "action")] = 1.0
+    agent.harm(random.Random(12))
+    assert not agent.core.learner.q
+    things = (Thing(0, 0, 0),) * 5
+    first = agent.attempt(things, Thing(1, 1, 1), 3)
+    second = agent.attempt(things, Thing(1, 1, 1), 3)
+    assert first == second
+
+
+def test_runner_applies_harm_to_any_contestant_with_a_harm_hook():
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[1] / "island" / "run.py").read_text()
+    assert 'hasattr(agent, "harm")' in source
+    assert 'isinstance(agent, Explorer)' not in source
+
+
+def test_upstream_runner_copy_is_byte_identical():
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "SOURCE_SNAPSHOT.json").read_text())
+    expected = {row["path"]: row["blob"] for row in manifest["files"]}
+    original = (root / "upstream" / "island" / "run.py").read_bytes()
+    assert _git_blob_sha(original) == expected["island/run.py"]
