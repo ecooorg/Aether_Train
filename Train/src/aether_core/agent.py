@@ -1,3 +1,4 @@
+from math import isfinite
 from .models import Observation,Prediction
 from .memory import EpisodicMemory,SemanticMemory
 from .cognition import WorldModel,HypothesisEngine,StrategicPlanner
@@ -20,39 +21,68 @@ class TrainAgent:
         self.curriculum=CurriculumScheduler(); self.causal=CausalModel()
         self.skills=SkillLibrary(); self.counterfactual=CounterfactualEvaluator(self.learner)
         self.population=PolicyPopulation(seed=seed); self.learning_steps=0
+
     def observe(self,observation):
-        record=self.episodic.append(observation); self.world.ingest(observation); return record
+        if not isinstance(observation, Observation):
+            raise TypeError("observe expects an Observation")
+        record=self.episodic.append(observation)
+        self.world.ingest(observation)
+        return record
+
     def act(self,state,actions,explore=True): return self.learner.choose(state,actions,explore)
     def decide(self,actions): return self.planner.choose(actions)
+
     def learn(self,state,action,reward,next_state=None,next_actions=(),done=False,family="default"):
-        obs=Observation(family,"transition",{"state":state,"action":action,"reward":float(reward),
+        reward=float(reward)
+        if not isfinite(reward):
+            raise ValueError("reward must be finite")
+        obs=Observation(family,"transition",{"state":state,"action":action,"reward":reward,
             "next_state":next_state,"done":bool(done)},context={"family":family},source="environment")
         self.observe(obs)
         self.learner.update(state,action,reward,next_state,next_actions,done)
-        replayed=self.learner.replay(4); self.causal.record_intervention(action,reward>0)
+        replayed=self.learner.replay(4)
+        success=reward>0
+        self.causal.record_intervention(action,success,group=family)
         self.curriculum.record(family,reward)
-        self.skills.record(family+":"+str(state),{"state":state},action,{"reward":float(reward)},
-                           reward>0,obs.id)
+        self.skills.record(family+":"+str(state),{"state":state},action,{"reward":reward},
+                           success,obs.id)
+        # These are evidence-tracked hypotheses about observed reward patterns,
+        # not claims of identified causal effects.
+        hypothesis=self.hypotheses.propose(
+            f"action {action!r} receives positive reward in task family {family!r}")
+        self.hypotheses.assess(hypothesis.id,obs,success)
+        self.semantic.add(hypothesis)
         self.learning_steps+=1
-        return {"replayed":replayed,"curriculum_difficulty":self.curriculum.difficulty(family),"episode_id":obs.id}
-    def run_episode(self,environment,max_steps=100,family="default"):
+        return {"replayed":replayed,"curriculum_difficulty":self.curriculum.difficulty(family),
+                "episode_id":obs.id,"hypothesis_id":hypothesis.id}
+
+    def run_episode(self,environment,max_steps=100,family="default",explore=True):
+        if max_steps < 1:
+            raise ValueError("max_steps must be positive")
         state=environment.reset(); total=0.; history=[]
         for _ in range(max_steps):
-            actions=environment.actions; action=self.act(state,actions,True)
+            actions=environment.actions
+            action=self.act(state,actions,explore)
             next_state,reward,done,info=environment.step(action)
             result=self.learn(state,action,reward,next_state,actions,done,family)
-            history.append({"state":state,"action":action,"reward":reward,"info":info,"memory_id":result["episode_id"]})
+            history.append({"state":state,"action":action,"reward":reward,"info":info,
+                            "memory_id":result["episode_id"]})
             total+=reward; state=next_state
             if done: break
         return {"return":total,"steps":len(history),"history":history}
+
     def predict(self,action,outcome,confidence): return Prediction(action,outcome,confidence)
     def score_prediction(self,prediction,correct): self.self_model.record(prediction,correct)
     def learn_prediction(self,prediction,correct): return self.score_prediction(prediction,correct)
     def evolve_policy_population(self,fitness): return self.population.evolve(fitness)
+
     def status(self):
-        return {"name":"Train","version":"0.2.0","episodes":len(self.episodic.records()),
+        return {"name":"Train","version":"0.3.0","episodes":len(self.episodic.records()),
                 "memory_integrity":self.episodic.verify(),"learning_steps":self.learning_steps,
                 "policy_entries":len(self.learner.q),"replay_entries":len(self.learner.replay_buffer),
-                "skills":len(self.skills.skills),"candidate_population":len(self.population.members),
+                "skills":len(self.skills.skills),"hypotheses":len(self.hypotheses._items),
+                "candidate_population":len(self.population.members),
+                "intervention_groups":len(self.causal.groups),
+                "experiments":len(self.experiments.items),
                 "brier_score":self.self_model.brier_score()}
 AetherAgent = TrainAgent

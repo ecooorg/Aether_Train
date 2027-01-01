@@ -1,7 +1,7 @@
-# Benchmark protocol
+# Benchmark protocol — Train 0.3
 
-Run `train-agent benchmark --episodes 300 --seeds 20`. Each seed defines hidden action mappings for parity and modulo-three contexts. Train learns from reward feedback; evaluation uses fresh held-out observations without feedback. Baseline chooses uniformly from the same legal actions. Output reports accuracy, absolute gain, successes and trial count.
+Run `train-agent benchmark --episodes 300 --seeds 20`. Four hidden action-mapping families are evaluated: parity, modulo-three, modulo-five and threshold. Each seed trains one agent on reward feedback and evaluates on fresh held-out observations while retaining the hidden mapping for that task instance. Random-legal-action and training-majority baselines are reported. A paired bootstrap 95% lower bound for Train minus random is included.
 
-This is a narrow algorithmic learning test. Context labels expose reusable features; the random baseline is weak; the hidden mapping is stable within a seed. It does not compare with Mizar, Theorist, expert systems or language models, and cannot establish general intelligence.
+The test is intentionally transparent and reproducible. It does not compare with Mizar, Theorist, expert systems, tuned tabular learners or language models. The task labels expose reusable categories, mappings are stationary within each seed, and all families are synthetic. The majority baseline is computed from training actions and is not a tuned incumbent. Results cannot establish broad generalisation or general intelligence.
 
-Before making a successor claim: freeze code and protocol, pre-register seeds and metrics, add unrelated task families, compare random/majority/tuned tabular/incumbent agents, report paired confidence intervals, subgroup failures and independent replication.
+Before making a successor claim: freeze code and protocol; preregister seeds, metrics and exclusions; add delayed-reward and distribution-shift tasks; compare against tuned baselines and incumbent agents; report paired confidence intervals, subgroup failures and independent replication.

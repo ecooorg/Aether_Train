@@ -1,16 +1,19 @@
-# Train — Independent Aether Agent
+# Train — standalone learning agent
 
-Train is an isolated research agent in this repository. It has persistent episodic memory, policy learning, replay, curriculum scheduling, intervention logging, procedural skills, explicit lineage transfer, counterfactual action-value comparison, metacognitive calibration and a seeded benchmark.
+Train is an independent, auditable research agent. It learns from environment feedback, maintains hash-chained episodic memory, tracks hypotheses and skills, and supports guarded numeric policy research.
 
-Python 3.11+, no runtime dependencies:
+## Install
+
 ```bash
-cd Train
-python -m venv .venv
-. .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 pytest
 train-agent demo
+train-agent status
 train-agent benchmark --episodes 300 --seeds 20
 ```
 
-Train is not yet a validated Mizar successor. The benchmark is intentionally narrow and uses a random baseline; see docs/BENCHMARKS.md. No external tools or real-world actions are enabled. Promotion requires independent evidence and human review.
+## Safety and scope
+
+The environment owns action execution. Train does not execute arbitrary tools or mutate its source code. Policy evolution is numeric and bounded; candidate promotion is advisory and requires independent evaluation and human review. Benchmark results are synthetic and do not establish general intelligence or superiority to another agent.
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/SAFETY.md](docs/SAFETY.md).
