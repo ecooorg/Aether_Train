@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: train-island-comparison-final
-  cancel-in-progress: false
+  group: train-island-comparison
+  cancel-in-progress: true
 
 jobs:
   cancel-obsolete:
