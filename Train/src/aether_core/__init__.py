@@ -1,5 +1,5 @@
 """Train: an independent, auditable learning agent research prototype."""
-__version__ = "0.3.3"
+__version__ = "0.3.4"
 
 from .agent import TrainAgent, AetherAgent
 from .models import Observation, Action, Prediction, Evaluation

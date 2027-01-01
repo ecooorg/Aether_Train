@@ -47,6 +47,8 @@ def test_prediction_calibration():
 def test_independent_seeded_benchmark():
     x=run_benchmark(100,6,50).to_dict(); y=run_benchmark(100,6,50).to_dict()
     assert x==y and x["train_accuracy"]>x["random_accuracy"]
+    assert x["trials"]==1200 and x["delayed_chain_trials"]==300
+    assert "gain_vs_no_replay" in x and "delayed_chain_gain" in x
 
 def test_run_episode_uses_next_states_available_actions():
     class DelayedChain:

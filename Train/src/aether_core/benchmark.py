@@ -21,12 +21,17 @@ class BenchmarkResult:
     families: int
     paired_gain_lower_95: float
     replay_gain_lower_95: float
+    delayed_chain_accuracy: float
+    delayed_chain_no_replay_accuracy: float
+    delayed_chain_trials: int
+    delayed_chain_gain_lower_95: float
 
     def to_dict(self):
         data = self.__dict__.copy()
         data["absolute_gain"] = self.train_accuracy - self.random_accuracy
         data["gain_vs_majority"] = self.train_accuracy - self.majority_accuracy
         data["gain_vs_no_replay"] = self.train_accuracy - self.no_replay_accuracy
+        data["delayed_chain_gain"] = self.delayed_chain_accuracy - self.delayed_chain_no_replay_accuracy
         return data
 
 class RuleTask:
@@ -52,12 +57,47 @@ class RuleTask:
     def correct(self, label): return self.mapping[label]
 
 
-def run_benchmark(episodes=300, seeds=20, eval_per_family=100):
-    if episodes < 1 or seeds < 1 or eval_per_family < 1:
+def _chain_episode(learner, train_agent=None, length=6):
+    state = 0
+    actions = ("advance", "reset")
+    for _ in range(length):
+        action = learner.choose(state, actions, True)
+        next_state = state + 1 if action == "advance" else 0
+        done = action == "reset" or next_state == length
+        reward = 1.0 if next_state == length else 0.0
+        next_actions = () if done else actions
+        if train_agent is not None:
+            train_agent.learn(state, action, reward, next_state, next_actions, done, "delayed_chain")
+        else:
+            learner.update(state, action, reward, next_state, next_actions, done)
+        state = next_state
+        if done:
+            break
+
+
+def _chain_evaluate(learner, episodes=50, length=6):
+    actions = ("advance", "reset")
+    hits = 0
+    for _ in range(episodes):
+        state = 0
+        success = True
+        for _ in range(length):
+            action = learner.choose(state, actions, False)
+            if action != "advance":
+                success = False
+                break
+            state += 1
+        hits += int(success)
+    return hits / episodes
+
+
+def run_benchmark(episodes=300, seeds=20, eval_per_family=100, chain_eval_episodes=50):
+    if min(episodes, seeds, eval_per_family, chain_eval_episodes) < 1:
         raise ValueError("all benchmark sizes must be positive")
     families = tuple(RuleTask.LABELS)
     train_hits = random_hits = majority_hits = no_replay_hits = trials = 0
     paired_random, paired_no_replay = [], []
+    chain_train_scores, chain_baseline_scores = [], []
     for seed in range(seeds):
         agent = TrainAgent(seed=seed)
         no_replay = QLearner(seed=seed + 200000)
@@ -97,12 +137,27 @@ def run_benchmark(episodes=300, seeds=20, eval_per_family=100):
         trials += seed_trials
         paired_random.append((seed_train/seed_trials, seed_random/seed_trials))
         paired_no_replay.append((seed_train/seed_trials, seed_no_replay/seed_trials))
+
+        # Separate delayed-reward chain task: same transition stream for Train
+        # and a tabular no-replay ablation, evaluated greedily on fresh episodes.
+        chain_agent = TrainAgent(seed=seed + 100000)
+        chain_baseline = QLearner(seed=seed + 300000)
+        for _ in range(episodes):
+            _chain_episode(chain_agent.learner, chain_agent, length=6)
+            _chain_episode(chain_baseline, None, length=6)
+        chain_train_scores.append(_chain_evaluate(chain_agent.learner, chain_eval_episodes))
+        chain_baseline_scores.append(_chain_evaluate(chain_baseline, chain_eval_episodes))
+
     random_eval = paired_evaluation("Train", "random", {"task_success": paired_random},
                                     independent=True, seed=2027, bootstrap_samples=4000)
     replay_eval = paired_evaluation("Train", "tabular_no_replay", {"task_success": paired_no_replay},
                                     independent=True, seed=2028, bootstrap_samples=4000)
+    chain_eval = paired_evaluation("Train_delayed_chain", "tabular_no_replay",
+        {"task_success": list(zip(chain_train_scores, chain_baseline_scores))},
+        independent=True, seed=2029, bootstrap_samples=4000)
     return BenchmarkResult(train_hits/trials, random_hits/trials, majority_hits/trials,
-                           no_replay_hits/trials, train_hits, random_hits, majority_hits,
-                           no_replay_hits, trials, seeds, len(families),
-                           random_eval.lower_bounds["task_success"],
-                           replay_eval.lower_bounds["task_success"])
+        no_replay_hits/trials, train_hits, random_hits, majority_hits, no_replay_hits,
+        trials, seeds, len(families), random_eval.lower_bounds["task_success"],
+        replay_eval.lower_bounds["task_success"], sum(chain_train_scores)/seeds,
+        sum(chain_baseline_scores)/seeds, seeds*chain_eval_episodes,
+        chain_eval.lower_bounds["task_success"])
