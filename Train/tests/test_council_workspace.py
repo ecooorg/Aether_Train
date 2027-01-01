@@ -2,6 +2,7 @@ import pytest
 from aether_core.council import Specialist, MultiAgentCouncil
 from aether_core.workspace import ReadOnlyWorkspace
 from aether_core.models import Observation
+from aether_core.benchmark import run_council_benchmark
 
 
 def test_council_keeps_specialist_state_isolated_and_reports_disagreement():
@@ -23,6 +24,15 @@ def test_council_keeps_specialist_state_isolated_and_reports_disagreement():
 def test_council_requires_unique_specialists():
     with pytest.raises(ValueError):
         MultiAgentCouncil([Specialist("same", "a"), Specialist("same", "b")])
+
+
+def test_council_benchmark_uses_validation_selection_and_heldout_test():
+    first = run_council_benchmark(80, 4, 20, 3).to_dict()
+    second = run_council_benchmark(80, 4, 20, 3).to_dict()
+    assert first == second
+    assert first["trials"] == 4 * 4 * 20
+    assert 0 <= first["council_accuracy"] <= 1
+    assert 0 <= first["selected_specialist_accuracy"] <= 1
 
 
 def test_workspace_analysis_is_read_only_and_traversal_safe():

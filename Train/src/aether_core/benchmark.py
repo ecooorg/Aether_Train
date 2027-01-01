@@ -1,10 +1,11 @@
-"""Seeded multi-family benchmark with paired random and ablation baselines."""
+"""Seeded rule and delayed-reward benchmarks with paired ablations."""
 import random
 from dataclasses import dataclass
 from collections import Counter
 from .agent import TrainAgent
 from .learning import QLearner
 from .evaluation import paired_evaluation
+from .council import Specialist, MultiAgentCouncil
 
 @dataclass
 class BenchmarkResult:
@@ -33,6 +34,21 @@ class BenchmarkResult:
         data["gain_vs_no_replay"] = self.train_accuracy - self.no_replay_accuracy
         data["delayed_chain_gain"] = self.delayed_chain_accuracy - self.delayed_chain_no_replay_accuracy
         return data
+
+@dataclass
+class CouncilBenchmarkResult:
+    council_accuracy: float
+    selected_specialist_accuracy: float
+    mean_specialist_accuracy: float
+    trials: int
+    seeds: int
+    specialists: int
+    paired_gain_lower_95: float
+
+    def to_dict(self):
+        return {**self.__dict__,
+                "gain_vs_selected_specialist": self.council_accuracy - self.selected_specialist_accuracy}
+
 
 class RuleTask:
     ACTIONS = ("a", "b", "c")
@@ -138,8 +154,6 @@ def run_benchmark(episodes=300, seeds=20, eval_per_family=100, chain_eval_episod
         paired_random.append((seed_train/seed_trials, seed_random/seed_trials))
         paired_no_replay.append((seed_train/seed_trials, seed_no_replay/seed_trials))
 
-        # Separate delayed-reward chain task: same transition stream for Train
-        # and a tabular no-replay ablation, evaluated greedily on fresh episodes.
         chain_agent = TrainAgent(seed=seed + 100000)
         chain_baseline = QLearner(seed=seed + 300000)
         for _ in range(episodes):
@@ -161,3 +175,69 @@ def run_benchmark(episodes=300, seeds=20, eval_per_family=100, chain_eval_episod
         replay_eval.lower_bounds["task_success"], sum(chain_train_scores)/seeds,
         sum(chain_baseline_scores)/seeds, seeds*chain_eval_episodes,
         chain_eval.lower_bounds["task_success"])
+
+
+def run_council_benchmark(episodes=300, seeds=20, eval_per_family=100, specialists=3):
+    """Select a specialist on validation, then compare council and selected specialist on holdout."""
+    if min(episodes, seeds, eval_per_family, specialists) < 1:
+        raise ValueError("all benchmark sizes must be positive")
+    council_scores, selected_scores, individual_scores = [], [], []
+    trials = 0
+    families = tuple(RuleTask.LABELS)
+    for seed in range(seeds):
+        members = [Specialist(f"specialist-{i}", f"independent-{i}", seed=seed*101+i)
+                   for i in range(specialists)]
+        council = MultiAgentCouncil(members)
+        for offset, family in enumerate(families):
+            task = RuleTask(family, seed*31+offset)
+            for _ in range(episodes):
+                state = task.sample()
+                key = family + ":" + state
+                target = task.correct(state)
+                for specialist in members:
+                    action = specialist.learner.choose(key, task.ACTIONS, True)
+                    reward = 1. if action == target else -.2
+                    specialist.learn(key, action, reward, done=True)
+
+        validation = [0] * specialists
+        validation_n = 0
+        for offset, family in enumerate(families):
+            task = RuleTask(family, seed*31+200001+offset)
+            task.mapping = dict(RuleTask(family, seed*31+offset).mapping)
+            for _ in range(eval_per_family):
+                state = task.sample()
+                key = family + ":" + state
+                target = task.correct(state)
+                for i, specialist in enumerate(members):
+                    validation[i] += int(specialist.learner.choose(key, task.ACTIONS, False) == target)
+                validation_n += 1
+        selected = max(range(specialists), key=lambda i: (validation[i], -i))
+
+        council_hits = selected_hits = 0
+        per_specialist = [0] * specialists
+        test_n = 0
+        for offset, family in enumerate(families):
+            task = RuleTask(family, seed*31+300001+offset)
+            task.mapping = dict(RuleTask(family, seed*31+offset).mapping)
+            for _ in range(eval_per_family):
+                state = task.sample()
+                key = family + ":" + state
+                target = task.correct(state)
+                decision = council.deliberate(key, task.ACTIONS)
+                council_hits += int(decision["action"] == target)
+                for i, specialist in enumerate(members):
+                    hit = int(specialist.learner.choose(key, task.ACTIONS, False) == target)
+                    per_specialist[i] += hit
+                    if i == selected:
+                        selected_hits += hit
+                test_n += 1
+        council_scores.append(council_hits/test_n)
+        selected_scores.append(selected_hits/test_n)
+        individual_scores.append(sum(per_specialist)/(specialists*test_n))
+        trials += test_n
+    paired = paired_evaluation("council", "validation_selected_specialist",
+        {"task_success": list(zip(council_scores, selected_scores))},
+        independent=True, seed=3031, bootstrap_samples=4000)
+    return CouncilBenchmarkResult(sum(council_scores)/seeds, sum(selected_scores)/seeds,
+        sum(individual_scores)/seeds, trials, seeds, specialists,
+        paired.lower_bounds["task_success"])

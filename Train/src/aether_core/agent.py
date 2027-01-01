@@ -111,7 +111,7 @@ class TrainAgent:
     def evolve_policy_population(self,fitness): return self.population.evolve(fitness)
 
     def status(self):
-        return {"name":"Train","version":"0.3.6","episodes":self.episodes_run,
+        return {"name":"Train","version":"0.3.7","episodes":self.episodes_run,
                 "memory_records":len(self.episodic.records()),"memory_integrity":self.episodic.verify(),
                 "learning_steps":self.learning_steps,"policy_entries":len(self.learner.q),
                 "replay_entries":len(self.learner.replay_buffer),"skills":len(self.skills.skills),

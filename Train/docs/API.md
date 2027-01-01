@@ -17,4 +17,6 @@
 - `Specialist`, `MultiAgentCouncil`: isolated tabular specialists and transparent voting.
 - `ReadOnlyWorkspace(files)`: static AST-based analysis of caller-supplied text files and unified-diff review of candidate changes. It never executes or edits them.
 
+CLI: `train-agent benchmark` runs the core and delayed-reward ablations; `train-agent council-benchmark` selects a specialist on validation data and compares the council with that specialist on a separate held-out test set.
+
 The environment is responsible for action execution. Train has no built-in external tool access.
