@@ -162,7 +162,7 @@ class TransitionInducer:
 
 class TrainIsland:
     """An island contestant powered by TrainAgent, not by Aether's Explorer implementation."""
-    acts = tuple(dict.fromkeys((*VERBS, *FAR_VERBS, *LATE_VERBS)))
+    acts = tuple(VERBS)
 
     def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
                  goals: str = "own", rote: bool = False):
