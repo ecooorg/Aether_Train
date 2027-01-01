@@ -1,16 +1,16 @@
 # Roadmap — Train
 
 ## M0 — Foundation (implemented)
-Typed models, append-only memory, hypotheses, world model, planner, self-calibration, preregistered experiments and tests.
+Typed models, episodic memory, hypotheses, world model, planner, self-calibration, preregistered experiments and tests.
 
-## M1 — Reliable learning (prototype expanded)
-Hash-chained persistent episodes; checksummed atomic generation snapshots; validated inheritance; grouped intervention reports with Wilson intervals; replay and seeded evaluation. Remaining: source reliability, contradiction resolution, schema migration tooling and multi-parent merge.
+## M1 — Reliable learning (expanded prototype)
+Hash-chained episodes; checksummed atomic snapshots; validated inheritance and multi-parent merge; source reliability; grouped intervention reports with Wilson intervals; replay and seeded evaluation. Remaining: stronger contradiction resolution and schema migration tooling.
 
-## M2 — Generalisation (in progress)
-Evidence-linked skills, four synthetic task families, held-out evaluation and explicit exploration control. Remaining: delayed reward, partial observability, distribution shift, abstention and hierarchical planning.
+## M2 — Generalisation and uncertainty (research primitives implemented)
+Evidence-linked skills; four synthetic task families; held-out evaluation; belief tracking for partial observations; categorical shift detection; confidence-bound abstention. Remaining: delayed-reward/partial-observation task suites and hierarchical planning.
 
-## M3 — Self-improvement (guarded prototype)
-Numeric candidate registry with immutable hash chain and ancestry; paired bootstrap evaluation; advisory promotion gate; no auto-deployment. Remaining: isolated candidate execution, multiplicity correction, multi-objective safety protocol, rollback and human approval workflow.
+## M3 — Guarded self-improvement (prototype)
+Bounded numeric candidates; immutable registry and ancestry; paired bootstrap evaluation; advisory gate; no auto-deployment. Remaining: multiplicity correction, isolated candidate execution, rollback and human approval workflow.
 
 ## M4 — Multi-agent cognition (not implemented)
 Specialists with isolated state and contracts; coordinator; disagreement-driven deliberation; ensemble evaluation against best individual.

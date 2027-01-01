@@ -2,9 +2,10 @@
 
 Train is an independent, auditable research agent. It learns from environment feedback, maintains hash-chained episodic memory, tracks hypotheses and skills, and supports guarded numeric policy research.
 
-## Install
+## Install and run
 
 ```bash
+cd Train
 python -m pip install -e ".[dev]"
 pytest
 train-agent demo

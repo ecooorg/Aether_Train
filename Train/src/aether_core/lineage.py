@@ -1,10 +1,12 @@
-"""Atomic, checksummed generation snapshots with validated inheritance."""
+"""Atomic, checksummed generation snapshots with validated multi-parent inheritance."""
 import json
 import os
+from math import isfinite
 from hashlib import sha256
 from pathlib import Path
 from .skills import Skill
 from .models import Observation, canonical
+from .memory import EpisodicMemory
 
 class LineageStore:
     """Versioned inheritance of policy, skills and episodic evidence."""
@@ -35,7 +37,7 @@ class LineageStore:
 
     def _read(self):
         data = json.loads(self.path.read_text(encoding="utf-8"))
-        if "record" not in data:  # read-only compatibility with v1 snapshots
+        if "record" not in data:
             return data
         record = data["record"]
         if data.get("digest") != sha256(canonical(record).encode()).hexdigest():
@@ -44,13 +46,11 @@ class LineageStore:
             raise ValueError("Unsupported lineage schema version")
         return record
 
-    def inherit(self, learner, skills, episodic=None):
-        if not self.path.exists(): return False
-        record = self._read()
+    @staticmethod
+    def _validated(record):
         policy = record.get("policy", {})
         skill_rows = record.get("skills", [])
         episode_rows = record.get("episodes", [])
-        # Validate the complete snapshot before mutating any destination object.
         if not isinstance(policy, dict) or not isinstance(skill_rows, list) or not isinstance(episode_rows, list):
             raise ValueError("Invalid lineage snapshot structure")
         parsed_skills = [Skill(**row) for row in skill_rows]
@@ -59,11 +59,68 @@ class LineageStore:
         for key, value in policy.items():
             if not isinstance(key, str) or "\t" not in key:
                 raise ValueError("Invalid policy key in lineage snapshot")
-            parsed_policy[key] = float(value)
-        learner.import_policy(parsed_policy)
+            numeric = float(value)
+            if not isfinite(numeric):
+                raise ValueError("Non-finite policy value in lineage snapshot")
+            parsed_policy[key] = numeric
+        return parsed_policy, parsed_skills, parsed_episodes
+
+    def inherit(self, learner, skills, episodic=None):
+        if not self.path.exists(): return False
+        policy, parsed_skills, parsed_episodes = self._validated(self._read())
+        learner.import_policy(policy)
         for skill in parsed_skills:
             skills.skills[skill.name] = skill
         if episodic is not None:
+            existing = {r.payload.get("id") for r in episodic.records()}
             for observation in parsed_episodes:
-                episodic.append(observation)
+                if observation.id not in existing:
+                    episodic.append(observation)
+                    existing.add(observation.id)
         return True
+
+    def merge(self, parent_paths, learner, skills, episodic=None, metrics=None):
+        """Merge validated parents: average shared policy values and combine evidence."""
+        if len(parent_paths) < 2:
+            raise ValueError("multi-parent merge requires at least two parents")
+        records = [LineageStore(path)._read() for path in parent_paths]
+        validated = [self._validated(record) for record in records]
+        policy_values = {}
+        for policy, _, _ in validated:
+            for key, value in policy.items():
+                policy_values.setdefault(key, []).append(value)
+        merged_policy = {key: sum(values)/len(values) for key, values in policy_values.items()}
+        learner.q.clear()
+        learner.import_policy(merged_policy)
+
+        merged_skills = {}
+        conflicts = []
+        for _, skill_rows, _ in validated:
+            for skill in skill_rows:
+                current = merged_skills.get(skill.name)
+                if current is None:
+                    merged_skills[skill.name] = Skill(skill.name, dict(skill.preconditions),
+                        skill.action, dict(skill.effects), skill.attempts, skill.successes,
+                        list(dict.fromkeys(skill.provenance)))
+                elif (current.preconditions, current.action, current.effects) == (skill.preconditions, skill.action, skill.effects):
+                    current.attempts += skill.attempts
+                    current.successes += skill.successes
+                    current.provenance = list(dict.fromkeys(current.provenance + skill.provenance))
+                else:
+                    conflicts.append(skill.name)
+        skills.skills.clear()
+        skills.skills.update(merged_skills)
+
+        target_memory = episodic if episodic is not None else EpisodicMemory()
+        existing = {r.payload.get("id") for r in target_memory.records()}
+        for _, _, episodes in validated:
+            for observation in episodes:
+                if observation.id not in existing:
+                    target_memory.append(observation)
+                    existing.add(observation.id)
+        generation = max(int(r.get("generation", 0)) for r in records) + 1
+        result = self.save(generation, [str(p) for p in parent_paths], learner, skills,
+                           dict(metrics or {}), target_memory)
+        return {"generation": generation, "parents": [str(p) for p in parent_paths],
+                "merged_policy_entries": len(merged_policy), "merged_skills": len(merged_skills),
+                "skill_conflicts": sorted(set(conflicts)), "snapshot": result}

@@ -8,7 +8,7 @@ from aether_core.causal import CausalModel
 from aether_core.lineage import LineageStore
 from aether_core.agent import TrainAgent
 from aether_core.memory import EpisodicMemory
-from aether_core.models import Observation
+from aether_core.models import Observation, Hypothesis
 
 
 def test_paired_evaluation_is_deterministic_and_detects_regression():
@@ -18,7 +18,7 @@ def test_paired_evaluation_is_deterministic_and_detects_regression():
     a = paired_evaluation("candidate", "base", metrics, independent=True, seed=7)
     b = paired_evaluation("candidate", "base", metrics, independent=True, seed=7)
     assert a == b and a.sample_size == 3
-    assert not EvolutionEngine().evaluate(a).accepted_for_human_review  # small-sample guardrail
+    assert not EvolutionEngine().evaluate(a).accepted_for_human_review
 
 
 def test_paired_evaluation_rejects_unpaired_and_nonfinite():
@@ -36,6 +36,8 @@ def test_candidate_registry_chain_and_parent_validation(tmp_path):
     assert registry.verify() and len(CandidateRegistry(path).records()) == 2
     with pytest.raises(ValueError):
         registry.register("orphan", "missing", 1, PolicyGenome(), {})
+    with pytest.raises(ValueError):
+        registry.register("bad", "root", 1, PolicyGenome(alpha=2.0), {})
     rows = path.read_text().splitlines()
     item = json.loads(rows[0]); item["genome"]["alpha"] = .7
     path.write_text(json.dumps(item) + "\n" + rows[1] + "\n")
@@ -43,12 +45,13 @@ def test_candidate_registry_chain_and_parent_validation(tmp_path):
         CandidateRegistry(path)
 
 
-def test_causal_report_has_grouped_uncertainty():
+def test_causal_report_has_grouped_uncertainty_and_suggests_underexplored_action():
     model = CausalModel()
     model.record_intervention("inspect", True, group="locked")
     model.record_intervention("inspect", False, group="locked")
     report = model.grouped_report()["locked:inspect"]
     assert report["rate"] == .5 and len(report["wilson_95"]) == 2
+    assert model.recommend_intervention(["inspect", "wait"], group="locked") == "wait"
 
 
 def test_lineage_snapshot_is_checksummed_and_atomic(tmp_path):
@@ -76,3 +79,32 @@ def test_memory_rejects_blank_lines_and_persists_before_append(tmp_path):
         stream.write("\n")
     with pytest.raises(ValueError):
         EpisodicMemory(path)
+
+
+def test_multi_parent_lineage_merge_averages_policy_and_deduplicates_episodes(tmp_path):
+    left, right = TrainAgent(seed=1), TrainAgent(seed=2)
+    left.learner.q[("shared", "go")] = 1.0
+    right.learner.q[("shared", "go")] = 3.0
+    left.skills.record("common", {"x": 1}, "go", {"y": 2}, True, "left-evidence")
+    right.skills.record("common", {"x": 1}, "go", {"y": 2}, True, "right-evidence")
+    shared = Observation("world", "fact", 7)
+    left.observe(shared); right.observe(shared)
+    p1, p2, merged = tmp_path/"p1.json", tmp_path/"p2.json", tmp_path/"merged.json"
+    LineageStore(p1).save(2, None, left.learner, left.skills, {}, left.episodic)
+    LineageStore(p2).save(3, None, right.learner, right.skills, {}, right.episodic)
+    result = LineageStore(merged).merge([p1, p2], TrainAgent().learner,
+                                         TrainAgent().skills, metrics={"merged": True})
+    assert result["generation"] == 4
+    restored = TrainAgent()
+    assert LineageStore(merged).inherit(restored.learner, restored.skills, restored.episodic)
+    assert restored.learner.q[("shared", "go")] == 2.0
+    assert restored.skills.skills["common"].attempts == 2
+    assert len(restored.episodic.records()) == 1
+
+
+def test_hypothesis_evidence_is_idempotent():
+    hypothesis = Hypothesis("test")
+    hypothesis.update(True, "episode-1")
+    hypothesis.update(False, "episode-1")
+    assert hypothesis.support == 1 and hypothesis.contradiction == 0
+    assert hypothesis.provenance == ["episode-1"]

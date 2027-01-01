@@ -2,6 +2,7 @@
 from pathlib import Path
 from dataclasses import dataclass
 from hashlib import sha256
+from collections import defaultdict
 import json
 import os
 from .models import Observation, canonical
@@ -30,8 +31,6 @@ class EpisodicMemory:
         rec = MemoryRecord(body["sequence"], payload, prev, digest)
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            # Persist before mutating memory so failed writes cannot create a
-            # false in-memory success that disappears on restart.
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(canonical({**body, "digest": digest}) + "\n")
                 stream.flush()
@@ -76,6 +75,32 @@ class EpisodicMemory:
             raise ValueError("Episodic memory integrity check failed")
 
 class SemanticMemory:
-    def __init__(self): self.hypotheses = {}
-    def add(self, hypothesis): self.hypotheses[hypothesis.id] = hypothesis
+    """Evidence store with deduplicated, Beta-smoothed source reliability."""
+    def __init__(self):
+        self.hypotheses = {}
+        self.sources = defaultdict(lambda: [0, 0])
+        self._evidence_ids = set()
+
+    def add(self, hypothesis, source=None, supports=None, evidence_id=None):
+        self.hypotheses[hypothesis.id] = hypothesis
+        if supports is not None:
+            if evidence_id is not None and evidence_id in self._evidence_ids:
+                return hypothesis
+            name = str(source or "unknown")
+            row = self.sources[name]
+            row[0] += 1
+            row[1] += int(bool(supports))
+            if evidence_id is not None:
+                self._evidence_ids.add(evidence_id)
+        return hypothesis
+
+    def reliability(self, source):
+        n, successes = self.sources[str(source)]
+        return (successes + 1) / (n + 2)
+
+    def source_report(self):
+        return {name: {"observations": n, "successes": successes,
+                       "reliability_mean": (successes + 1) / (n + 2)}
+                for name, (n, successes) in self.sources.items()}
+
     def supported(self): return [h for h in self.hypotheses.values() if h.status == "supported"]

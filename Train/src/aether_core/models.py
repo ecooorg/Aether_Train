@@ -27,10 +27,14 @@ class Hypothesis:
     status: str = "provisional"
     id: str = field(default_factory=new_id)
     def update(self, supports: bool, evidence_id: str):
-        self.support += int(supports); self.contradiction += int(not supports)
+        if evidence_id in self.provenance:
+            return self
+        self.support += int(bool(supports))
+        self.contradiction += int(not bool(supports))
         self.provenance.append(evidence_id)
         self.confidence = (self.support + 1) / (self.support + self.contradiction + 2)
         self.status = "supported" if self.confidence >= .8 else ("refuted" if self.confidence <= .2 else "provisional")
+        return self
 
 @dataclass(frozen=True)
 class Action:

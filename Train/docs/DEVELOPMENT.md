@@ -1,24 +1,19 @@
-# Development status — Train 0.3
+# Development status — Train 0.3.1
 
 Train remains a standalone research agent. It is not connected to other Aether repositories and does not autonomously deploy code or execute external actions.
 
-## Completed in this iteration
+## Implemented capabilities
 
-1. **Persistent memory and inheritance:** hash-chained append-only memory now persists before mutating in-memory state, rejects malformed/blank records, and validates record shape. Generation snapshots use checksums and atomic replacement; inheritance validates the snapshot before importing policy, skills and episodes. Legacy v1 snapshots remain readable.
-2. **Causal evidence:** action outcomes are tracked by task group and overall, with Wilson 95% intervals. This supports randomized intervention reporting when the environment randomizes assignment; it is not causal discovery and observational action rates are not causal effects.
-3. **Hypotheses and experiments:** observed reward patterns now update evidence-linked hypotheses and semantic memory. These are explicitly associational. Experiment preregistration remains enforced before outcomes.
-4. **Policy evolution:** candidate numeric genomes can be recorded in an append-only, hash-chained registry with parent/generation checks. Paired bootstrap evaluation provides confidence bounds; the promotion gate remains advisory and requires independent evidence, sample size >=30, and positive lower bounds for task success, calibration and safety. No automatic promotion or executable source mutation.
-5. **Independent benchmark:** four seeded rule families (parity, modulo-3, modulo-5 and threshold), fresh held-out observations, random and training-majority baselines, plus paired bootstrap lower confidence bound. This remains a narrow synthetic benchmark.
-6. **Integrated learning loop:** transitions now update episodic/world memory, Q-learning/replay, curriculum, grouped intervention records, procedural skill evidence, and reward-pattern hypotheses. Episodes support an explicit exploration switch.
+1. **Persistent memory and inheritance:** hash-chained append-only episodes persist before in-memory mutation and reject malformed/blank records. Generation snapshots are checksummed and atomically replaced. Inheritance validates complete snapshots; multi-parent merge averages shared numeric policy values, merges compatible skill evidence, deduplicates episodes, and reports incompatible skill definitions. Legacy v1 snapshots remain readable.
+2. **Source reliability and semantic evidence:** semantic memory tracks Beta-smoothed source reliability with evidence-ID deduplication. Reward-pattern hypotheses link to episodic evidence; they remain associational, not causal claims.
+3. **Causal evidence:** action outcomes are tracked by task group and overall, with Wilson 95% intervals. This supports randomized intervention reporting when the environment randomizes assignment; observational action rates are not causal effects.
+4. **Hypotheses and experiments:** competing evidence-linked hypotheses, preregistration before outcomes, and transparent counterfactual action-value estimates.
+5. **Policy evolution:** numeric genomes are range-checked and recorded in an append-only hash-chain registry with ancestry. Paired bootstrap evaluation supplies confidence bounds. The promotion gate is advisory only and requires independent evidence, sample size >=30, and positive lower bounds for task success, calibration and safety. No automatic promotion or executable source mutation.
+6. **Generalisation and uncertainty:** four synthetic rule families, held-out observations, random and majority baselines, paired confidence intervals, categorical belief tracking for partial observations, Jensen-Shannon distribution-shift detection, and a Wilson-bound abstention interface.
+7. **Integrated learning loop:** transitions update episodic/world/belief memory, Q-learning/replay, curriculum, grouped intervention records, skills, source reliability and reward-pattern hypotheses. Episodes support an explicit exploration switch and correctly pass the environment's next action set to Q-learning.
 
-## Still outside the evidence
+## Limitations and next research
 
-The synthetic tasks share a simple categorical rule structure and do not establish transfer to arbitrary environments, long-horizon reasoning, language competence, causal discovery, or superiority to Mizar. Candidate registration is not candidate execution. Human review is required before any policy change is adopted.
+The synthetic tasks share a simple categorical rule structure and do not establish transfer to arbitrary environments, long-horizon reasoning, language competence, causal discovery, or superiority to Mizar. The belief and shift components are lightweight statistical primitives, not a full POMDP solver. Multi-parent merge is deterministic but uses simple policy averaging; incompatible skills are reported rather than reconciled. Candidate registration is not candidate execution. Human review is required before any policy change is adopted.
 
-## Required next research steps
-
-- Add environment families with delayed rewards, partial observability and distribution shift.
-- Add source reliability and contradiction-aware semantic memory.
-- Add multi-parent lineage merge and explicit schema migration tooling.
-- Evaluate on paired, preregistered tasks against tuned tabular and incumbent baselines, with independent replication.
-- Build isolated candidate execution only after a threat model and resource limits are specified.
+Remaining research: delayed-reward and distribution-shift environment suites; active intervention assignment; stronger Bayesian semantic models; multi-objective/multiple-comparison correction; sandboxed candidate execution after a threat model; multi-agent coordination; and independently replicated real-task comparisons.

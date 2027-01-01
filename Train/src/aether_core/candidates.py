@@ -1,4 +1,4 @@
-"""Append-only, hash-chained registry for numeric policy candidates."""
+"""Append-only, hash-chained registry for bounded numeric policy candidates."""
 from __future__ import annotations
 from dataclasses import asdict, dataclass
 from hashlib import sha256
@@ -31,6 +31,19 @@ class CandidateRegistry:
     def records(self):
         return tuple(self._records)
 
+    @staticmethod
+    def _validate_genome(genome):
+        values = asdict(genome)
+        bounds = {"alpha": (.02, .8), "gamma": (.1, .99),
+                  "epsilon": (.01, .5), "risk_penalty": (.1, 3.)}
+        if set(values) != set(bounds):
+            raise ValueError("unexpected policy genome schema")
+        for name, (low, high) in bounds.items():
+            value = values[name]
+            if not isinstance(value, (int, float)) or not low <= value <= high:
+                raise ValueError(f"policy parameter {name} outside allowed bounds")
+        return values
+
     def register(self, candidate_id: str, parent_id: str | None, generation: int,
                  genome: PolicyGenome, evaluation: dict):
         if not candidate_id or generation < 0:
@@ -43,9 +56,7 @@ class CandidateRegistry:
             parent = next(r for r in self._records if r.candidate_id == parent_id)
             if generation != parent.generation + 1:
                 raise ValueError("child generation must immediately follow parent")
-        values = asdict(genome)
-        if not all(isinstance(v, (int, float)) for v in values.values()):
-            raise ValueError("genome must contain numeric parameters only")
+        values = self._validate_genome(genome)
         previous = self._records[-1].digest if self._records else self.GENESIS
         body = {"candidate_id": candidate_id, "parent_id": parent_id, "generation": generation,
                 "genome": values, "evaluation": dict(evaluation), "previous_hash": previous}
@@ -69,6 +80,14 @@ class CandidateRegistry:
             if record.candidate_id in seen:
                 return False
             if record.parent_id is not None and record.parent_id not in seen:
+                return False
+            try:
+                values = record.genome
+                for key, (low, high) in {"alpha": (.02,.8), "gamma": (.1,.99),
+                                         "epsilon": (.01,.5), "risk_penalty": (.1,3.)}.items():
+                    if not low <= float(values[key]) <= high:
+                        return False
+            except (KeyError, TypeError, ValueError):
                 return False
             seen.add(record.candidate_id)
             previous = record.digest

@@ -1,2 +1,9 @@
 # Safety boundaries
-No network, shell, browser, file editing, or real-world action adapters. Planner ranks abstract actions only. Evolution cannot write or execute code. Treat observations, retrieved documents and candidate policies as untrusted. Never let candidate generation edit evaluator, metrics, holdouts, permissions or audit logs. Use process isolation and resource limits before any generated-code execution. Keep secrets out of memory. Hash chain is not confidentiality or authentication. Human approval is required for external actions and promotion.
+
+Train is a standalone research agent. The environment owns action execution. There are no network, shell, browser, repository-write, or real-world action adapters in the agent.
+
+Policy evolution changes only bounded numeric parameters. Candidate registry entries are records, not executable code. Candidate evaluation is separate from training, and promotion is advisory; a human must review independent evidence before adoption.
+
+Treat observations, retrieved documents, skills, lineage snapshots and candidate metrics as untrusted. Validate snapshot checksums and schemas. Never let candidate generation edit evaluators, metrics, holdouts, permissions or audit logs. Any future generated-code execution requires process isolation, resource limits, a threat model and explicit human approval.
+
+The hash chain detects accidental or malicious modification only when the trusted head is known; it is not confidentiality, authentication or a defense against an attacker who can rewrite the entire chain. Keep secrets out of memory. Shift alarms and confidence bounds are decision aids, not guarantees of safety.
