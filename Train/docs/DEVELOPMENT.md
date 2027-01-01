@@ -1,4 +1,4 @@
-# Development status — Train 0.3.1
+# Development status — Train 0.3.2
 
 Train remains a standalone research agent. It is not connected to other Aether repositories and does not autonomously deploy code or execute external actions.
 
@@ -9,7 +9,7 @@ Train remains a standalone research agent. It is not connected to other Aether r
 3. **Causal evidence:** action outcomes are tracked by task group and overall, with Wilson 95% intervals and a least-tested-action suggestion. Causal interpretation requires randomized assignment by the environment.
 4. **Hypotheses and experiments:** competing evidence-linked hypotheses, preregistration before outcomes, and transparent counterfactual action-value estimates.
 5. **Policy evolution:** numeric genomes are range-checked and recorded in an append-only hash-chain registry with ancestry. Paired bootstrap evaluation supplies confidence bounds. The promotion gate is advisory only and requires independent evidence, sample size >=30, and positive lower bounds for task success, calibration and safety. No automatic promotion or executable source mutation.
-6. **Generalisation and uncertainty:** four synthetic rule families, held-out observations, random and majority baselines, paired confidence intervals, categorical belief tracking for partial observations, Jensen-Shannon distribution-shift detection, and a Wilson-bound abstention interface.
+6. **Generalisation and uncertainty:** four synthetic rule families, held-out observations, random and training-action-majority baselines, and seed-cluster paired confidence intervals; categorical belief tracking; Jensen-Shannon distribution-shift detection; and Wilson-bound abstention.
 7. **Integrated learning loop:** transitions update episodic/world/belief memory, Q-learning/replay, curriculum, grouped intervention records, skills, source reliability and reward-pattern hypotheses. Episodes support exploration control, hierarchical skill reuse and state-dependent next-action sets; delayed reward propagation is tested on a small chain environment.
 8. **Multi-agent prototype:** specialists have separate policy tables and episodic stores; the council reports majority choice, agreement and dissent. The current specialists are not domain-trained experts and use the same tabular learner.
 9. **Read-only repository task:** static analysis operates only on a caller-supplied in-memory text snapshot, with path traversal checks. It does not inspect a live repository, execute tests or propose/apply patches.

@@ -52,10 +52,13 @@ def run_benchmark(episodes=300, seeds=20, eval_per_family=100):
         raise ValueError("all benchmark sizes must be positive")
     families = tuple(RuleTask.LABELS)
     train_hits = random_hits = majority_hits = trials = 0
-    paired = {"task_success": []}
+    # Bootstrap independent seed-level clusters, not individual correlated
+    # samples from the same hidden mapping.
+    paired_seed_scores = []
     for seed in range(seeds):
         agent = TrainAgent(seed=seed)
         base_rng = random.Random(seed + 900000)
+        seed_train = seed_random = seed_majority = seed_trials = 0
         for offset, family in enumerate(families):
             train = RuleTask(family, seed * 31 + offset)
             observed_actions = []
@@ -76,13 +79,19 @@ def run_benchmark(episodes=300, seeds=20, eval_per_family=100):
                 baseline = base_rng.choice(heldout.ACTIONS)
                 target = heldout.correct(state)
                 hit = int(action == target)
-                train_hits += hit
-                random_hits += int(baseline == target)
-                majority_hits += int(majority_action == target)
-                paired["task_success"].append((hit, int(baseline == target)))
-                trials += 1
-    paired_eval = paired_evaluation("Train", "random", paired, independent=True,
-                                    seed=2027, bootstrap_samples=4000)
+                random_hit = int(baseline == target)
+                majority_hit = int(majority_action == target)
+                seed_train += hit
+                seed_random += random_hit
+                seed_majority += majority_hit
+                seed_trials += 1
+        train_hits += seed_train
+        random_hits += seed_random
+        majority_hits += seed_majority
+        trials += seed_trials
+        paired_seed_scores.append((seed_train/seed_trials, seed_random/seed_trials))
+    paired_eval = paired_evaluation("Train", "random", {"task_success": paired_seed_scores},
+                                    independent=True, seed=2027, bootstrap_samples=4000)
     return BenchmarkResult(train_hits/trials, random_hits/trials, majority_hits/trials,
                            train_hits, random_hits, majority_hits, trials, seeds,
                            len(families), paired_eval.lower_bounds["task_success"])

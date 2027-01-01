@@ -1,7 +1,9 @@
-# Benchmark protocol — Train 0.3
+# Benchmark protocol — Train 0.3.2
 
-Run `train-agent benchmark --episodes 300 --seeds 20`. Four hidden action-mapping families are evaluated: parity, modulo-three, modulo-five and threshold. Each seed trains one agent on reward feedback and evaluates on fresh held-out observations while retaining the hidden mapping for that task instance. Random-legal-action and training-majority baselines are reported. A paired bootstrap 95% lower bound for Train minus random is included.
+Run `train-agent benchmark --episodes 300 --seeds 20`. Each seed trains one agent across four hidden action-mapping families: parity, modulo-three, modulo-five and threshold. Each family has 300 training episodes and 100 held-out evaluation observations. Evaluation reuses the hidden mapping but draws fresh observations; it is held out from feedback, not a new task distribution.
 
-The test is intentionally transparent and reproducible. It does not compare with Mizar, Theorist, expert systems, tuned tabular learners or language models. The task labels expose reusable categories, mappings are stationary within each seed, and all families are synthetic. The majority baseline is computed from training actions and is not a tuned incumbent. Results cannot establish broad generalisation or general intelligence.
+Reported baselines are random legal action and the most common action selected by the agent during training (a training-action-majority baseline, not a tuned incumbent). The paired 95% bootstrap lower bound resamples seed-level clusters, not individual observations, to avoid treating correlated observations sharing one hidden mapping as independent. With 20 seeds, the inferential sample size is 20 clusters, even though there are 8,000 evaluation observations.
 
-Before making a successor claim: freeze code and protocol; preregister seeds, metrics and exclusions; add delayed-reward and distribution-shift tasks; compare against tuned baselines and incumbent agents; report paired confidence intervals, subgroup failures and independent replication.
+This benchmark is intentionally transparent and narrow. Task families share categorical rule structure, mappings are stationary within each seed, and all tasks are synthetic. It does not compare with Mizar, Theorist, expert systems, tuned tabular learners or language models. It cannot establish broad generalisation or general intelligence.
+
+Before making a successor claim: freeze code and protocol; preregister seeds, metrics and exclusions; add genuinely different delayed-reward and distribution-shift tasks; compare against tuned baselines and incumbent agents; report seed-cluster confidence intervals, subgroup failures and independent replication.
