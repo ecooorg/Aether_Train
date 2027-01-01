@@ -6,14 +6,54 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: read
 
 concurrency:
-  group: train-island-comparison-v10
+  group: train-island-comparison-final
   cancel-in-progress: false
 
 jobs:
+  cancel-obsolete:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Cancel superseded comparison runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN: ${{ github.run_id }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW_FILE: train-island-compare.yml
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, subprocess, time
+          workflow = os.environ["WORKFLOW_FILE"]
+          current = int(os.environ["CURRENT_RUN"])
+          rows = json.loads(subprocess.check_output(
+              ["gh", "run", "list", "--workflow", workflow, "--json", "databaseId,status", "--limit", "100"],
+              text=True))
+          old = [row for row in rows if int(row["databaseId"]) != current
+                 and row["status"] in ("queued", "in_progress", "waiting", "requested")]
+          for row in old:
+              subprocess.run(["gh", "run", "cancel", str(row["databaseId"])], check=False)
+          active = []
+          for _ in range(20):
+              remaining = json.loads(subprocess.check_output(
+                  ["gh", "run", "list", "--workflow", workflow, "--json", "databaseId,status", "--limit", "100"],
+                  text=True))
+              active = [row for row in remaining if int(row["databaseId"]) != current
+                        and row["status"] in ("queued", "in_progress", "waiting", "requested")]
+              if not active:
+                  break
+              time.sleep(3)
+          if active:
+              raise SystemExit(f"could not cancel superseded runs: {active}")
+          print(f"Cancelled {len(old)} superseded comparison runs.")
+          PY
+
   prepare:
+    needs: cancel-obsolete
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
