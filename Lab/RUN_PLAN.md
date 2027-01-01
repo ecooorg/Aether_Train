@@ -31,7 +31,7 @@ The same control arm names are run for both contestants. Main-island controls fe
 
 ## Full run and safety
 
-The root workflow `.github/workflows/train-island-compare.yml` runs both contestants on all three worlds. It splits each series across 20 jobs, joins raw lives, runs the unchanged judges, and retains raw lives and reports as a 90-day artifact. The prepare job checks the fresh main-island seed block without loading agent code. Each live job executes contestants in a network namespace with an empty environment; a network probe and environment probe must fail closed before any life runs. No token or secret is passed to a life.
+The root workflow `.github/workflows/train-island-compare.yml` runs both contestants on all three worlds. It splits each series across 60 shards (20 in parallel), joins raw lives, runs the unchanged judges, and retains raw lives and reports as a 90-day artifact. The prepare job checks the fresh main-island seed block without loading agent code. Each live job executes contestants in a network namespace with an empty environment; a network probe and environment probe must fail closed before any life runs. No token or secret is passed to a life.
 
 After a run, `python compare_results.py joined.json --out reports` creates per-contestant judge reports and paired day-7 exam comparisons. The paired bootstrap interval resamples seed-level paired differences, not individual exam tasks. The main-island series has 32 paired seeds; far/late have 16 each.
 
