@@ -1,4 +1,4 @@
-"""Fail-closed check that a proposed first-island seed block is absent from Aether's kept lives and canonical plans."""
+"""Fail-closed check of a proposed first-island seed block against available Aether records."""
 from __future__ import annotations
 import argparse
 import gzip
@@ -31,15 +31,16 @@ def iter_rows(root: Path):
                     except (TypeError, ValueError):
                         continue
 
-def check_fresh(root: Path, near_range: str, docs_root: Path | None = None):
+def check_fresh(lives_root: Path | None, near_range: str, docs_root: Path | None = None):
     proposed = set(parse_range(near_range))
     used = {"near": set(), "far": set(), "late": set()}
     files = set()
-    for seed, island, path in iter_rows(root):
-        if island in ("first", "main", "island1", "first island"):
-            island = "near"
-        used.setdefault(island, set()).add(seed)
-        files.add(path)
+    if lives_root is not None:
+        for seed, island, path in iter_rows(lives_root):
+            if island in ("first", "main", "island1", "first island"):
+                island = "near"
+            used.setdefault(island, set()).add(seed)
+            files.add(path)
     collisions = sorted(proposed & set().union(*used.values()))
     doc_collisions = []
     if docs_root and docs_root.exists():
@@ -47,11 +48,11 @@ def check_fresh(root: Path, near_range: str, docs_root: Path | None = None):
             if not path.is_file() or path.suffix.lower() not in (".md", ".json"):
                 continue
             try:
-                text = path.read_text(encoding="utf-8")
+                content = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
             for seed in proposed:
-                if str(seed) in text:
+                if str(seed) in content:
                     doc_collisions.append({"seed": seed, "document": str(path)})
     if collisions or doc_collisions:
         raise ValueError(json.dumps({"used_life_collisions": collisions,
@@ -60,15 +61,17 @@ def check_fresh(root: Path, near_range: str, docs_root: Path | None = None):
         "near_proposed": near_range,
         "near_seed_count": len(proposed),
         "near_collisions": [],
+        "private_data_ledger_checked": lives_root is not None,
         "aether_data_files_checked": len(files),
         "used_counts": {key: len(value) for key, value in used.items()},
+        "canonical_docs_checked": bool(docs_root),
         "fixed_far_judge_seeds": "5001-5016 (pre-existing Aether judged series; judge unchanged)",
         "fixed_late_judge_seeds": "6001-6016 (pre-existing Aether judged series; judge unchanged)",
     }
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("lives_root", type=Path)
+    parser.add_argument("--lives-root", type=Path)
     parser.add_argument("--near", default="200001-200032")
     parser.add_argument("--docs-root", type=Path)
     parser.add_argument("--out", type=Path, default=Path("seed-ledger-check.json"))

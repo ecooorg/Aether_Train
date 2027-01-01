@@ -17,7 +17,7 @@
 
 Both contestants receive the same seed on each world. The main-island comparison has 32 fresh paired worlds. Far and late use the exact seed IDs hardcoded into the Aether judges; those are reproductions of the existing far/late test suites, not fresh holdouts. The original far/late judged series were used for Voyager/Keeper; this run asks the passport-pinned Mizar and Train on those same worlds. The workflow does not edit or relax the judges to accept different seeds.
 
-The main-island seed check is fail-closed: the workflow checks every kept Aether-data lives JSON/JSON.GZ file and the current canonical Aether seed documents. If any proposed seed is already used or mentioned, the run stops before loading either contestant.
+The main-island seed check is fail-closed against the current canonical Aether seed documents. The private `Aether-data` repository is not available to the Aether_Train Actions token, so the automated workflow cannot certify absence from every private kept life. The selected 200001–200032 block is beyond the ranges in the published Aether seed plan; the script also accepts `--lives-root` for a full local check when that private store is available. If a collision is found in the documents or supplied lives root, the run stops before loading either contestant.
 
 ## Arms and controls
 

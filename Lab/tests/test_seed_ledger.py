@@ -26,3 +26,13 @@ def test_fresh_seed_check_fails_closed_on_used_seeds_and_document_mentions(tmp_p
     (docs / "plan.md").write_text("Reserved range 200001-200032")
     with pytest.raises(ValueError):
         check_fresh(root, "200001-200032", docs)
+
+
+def test_document_only_check_reports_private_ledger_unavailable(tmp_path):
+    docs = tmp_path / "canonical"
+    docs.mkdir()
+    (docs / "plan.md").write_text("Existing Aether seeds are below 100000.")
+    result = check_fresh(None, "200001-200032", docs)
+    assert result["canonical_docs_checked"] is True
+    assert result["private_data_ledger_checked"] is False
+    assert result["near_collisions"] == []

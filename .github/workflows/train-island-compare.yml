@@ -62,14 +62,6 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: ecooorg/Aether-data
-          path: aether-data
-          persist-credentials: false
-          filter: blob:none
-          sparse-checkout: |
-            lab/island
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
           repository: ecooorg/Aether
           path: aether-canonical
           persist-credentials: false
@@ -83,7 +75,7 @@ jobs:
           python-version: "3.12"
       - name: Verify the new main-island seed block is unused
         working-directory: Lab
-        run: python check_fresh_seeds.py ../aether-data/lab/island --near 200001-200032 --docs-root ../aether-canonical --out seed-ledger-check.json
+        run: python check_fresh_seeds.py --near 200001-200032 --docs-root ../aether-canonical --out seed-ledger-check.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: seed-ledger-check
