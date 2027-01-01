@@ -1,0 +1,96 @@
+name: Train vs Aether island comparison
+on:
+  push:
+    paths:
+      - ".github/workflows/train-island-compare.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: train-island-comparison
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        world: ["near", "far", "late"]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - working-directory: Lab
+        run: python -m pip install -e ../Train
+      - name: Run the same paired lives for Train and passport-pinned Aether
+        working-directory: Lab
+        env:
+          WORLD: ${{ matrix.world }}
+          PART: ${{ matrix.part }}
+          PARTS: "20"
+        run: |
+          set -euo pipefail
+          case "$WORLD" in
+            near)
+              SEEDS="1001-1005"
+              LIVES="learner.none,learner.body,forgetful.none,random.none,aimless.none,rote.none,learner.rule,learner.harm,unkept.harm"
+              ;;
+            far)
+              SEEDS="5001-5016"
+              LIVES="learner.none,forgetful.none,random.none,told.none,aimless.none"
+              ;;
+            late)
+              SEEDS="6001-6016"
+              LIVES="learner.none,forgetful.none,random.none,told.none,guesser.none"
+              ;;
+            *) exit 2 ;;
+          esac
+          python -m island.trial --learners train,aether --island "$WORLD" --lives "$LIVES" \
+            --seeds "$SEEDS" --part "$PART" --parts "$PARTS" --out "lives-$WORLD-$PART.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lives-${{ matrix.world }}-${{ matrix.part }}
+          path: Lab/lives-${{ matrix.world }}-${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  judge:
+    needs: live
+    if: ${{ needs.live.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - working-directory: Lab
+        run: python -m pip install -e ../Train
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lives-*
+          path: Lab/parts
+          merge-multiple: true
+      - name: Join and run the unchanged Aether judges
+        working-directory: Lab
+        run: |
+          set -euo pipefail
+          python -m island.trial --join parts --out joined.json
+          python compare_results.py joined.json --out reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: train-island-comparison-${{ github.sha }}
+          path: |
+            Lab/joined.json
+            Lab/reports/
+          if-no-files-found: error
+          retention-days: 90
