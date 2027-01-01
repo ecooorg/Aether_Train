@@ -231,9 +231,10 @@ class TrainIsland:
             slots = action[1:]
             inputs = tuple(old_bag[s] for s in slots if 0 <= s < len(old_bag))
             outputs = tuple(new_bag[s] for s in slots if 0 <= s < len(new_bag))
-            if inputs and all(x is not None for x in inputs) and outputs != inputs:
+            if inputs and all(x is not None for x in inputs) and len(outputs) == len(inputs):
                 if self.inducer.record(action[0], inputs, outputs):
-                    reward += .65
+                    if outputs != inputs:
+                        reward += .65
                     self._record("rule:" + action[0], "observed_transition",
                                  {"inputs": [list(x) for x in inputs],
                                   "outputs": [None if x is None else list(x) for x in outputs]})

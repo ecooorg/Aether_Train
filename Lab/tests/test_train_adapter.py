@@ -15,6 +15,11 @@ def test_transition_inducer_generalises_a_stable_feature_rule():
     predicted, confidence = model.predict("wet", (Thing(4, 3, 0),))
     assert predicted == (Thing(4, 3, 6),)
     assert confidence > 0.9
+    model.record("strike", (Thing(2, 1, 0), Thing(3, 2, 1)),
+                 (Thing(2, 1, 0), Thing(3, 2, 1)))
+    unchanged, confidence = model.predict("strike", (Thing(2, 1, 0), Thing(3, 2, 1)))
+    assert unchanged == (Thing(2, 1, 0), Thing(3, 2, 1))
+    assert confidence > 0.9
 
 
 def test_train_adapter_uses_the_expected_agent_contract():
