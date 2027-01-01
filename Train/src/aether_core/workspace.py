@@ -8,12 +8,20 @@ import re
 
 
 class ReadOnlyWorkspace:
+    @staticmethod
+    def _normalize(path):
+        raw = str(path).replace("\\", "/")
+        if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+            raise ValueError("workspace paths must be relative")
+        normalized = PurePosixPath(raw)
+        if ".." in normalized.parts:
+            raise ValueError("workspace paths must be traversal-free")
+        return str(normalized)
+
     def __init__(self, files):
         self.files = {}
         for path, content in files.items():
-            normalized = str(PurePosixPath(path))
-            if normalized.startswith("/") or ".." in PurePosixPath(normalized).parts:
-                raise ValueError("workspace paths must be relative and traversal-free")
+            normalized = self._normalize(path)
             if not isinstance(content, str):
                 raise TypeError("workspace file contents must be text")
             self.files[normalized] = content
@@ -75,19 +83,17 @@ class ReadOnlyWorkspace:
                 "read_only": True, "code_executed": False}
 
     def read(self, path):
-        normalized = str(PurePosixPath(path))
+        normalized = self._normalize(path)
         if normalized not in self.files:
             raise KeyError(path)
         return self.files[normalized]
 
     def compare(self, candidate_files, allowed_paths=None):
         """Return a unified diff for a proposal; do not apply or execute it."""
-        allowed = set(map(str, allowed_paths)) if allowed_paths is not None else None
+        allowed = {self._normalize(path) for path in allowed_paths} if allowed_paths is not None else None
         normalized_candidates = {}
         for path, content in candidate_files.items():
-            normalized = str(PurePosixPath(path))
-            if normalized.startswith("/") or ".." in PurePosixPath(normalized).parts:
-                raise ValueError("candidate paths must be relative and traversal-free")
+            normalized = self._normalize(path)
             if allowed is not None and normalized not in allowed:
                 raise ValueError(f"candidate path is outside the allowed set: {normalized}")
             if not isinstance(content, str):

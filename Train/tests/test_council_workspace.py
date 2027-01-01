@@ -35,6 +35,8 @@ def test_workspace_analysis_is_read_only_and_traversal_safe():
     assert report["read_only"] and not report["code_executed"]
     with pytest.raises(ValueError):
         ReadOnlyWorkspace({"../secret": "x"})
+    with pytest.raises(ValueError):
+        ReadOnlyWorkspace({r"..\secret.txt": "x"})
 
 
 def test_workspace_reports_syntax_and_dynamic_execution_patterns_without_running_code():
@@ -54,3 +56,5 @@ def test_workspace_returns_review_diff_without_applying_candidate():
     assert not result["applied"] and workspace.read("src/app.py") == "value = 1\n"
     with pytest.raises(ValueError):
         workspace.compare({"other.py": "x=1"}, allowed_paths=["src/app.py"])
+    with pytest.raises(ValueError):
+        workspace.compare({r"..\secret.py": "x=1"})
