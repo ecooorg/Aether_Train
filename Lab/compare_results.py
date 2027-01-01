@@ -10,7 +10,7 @@ from statistics import mean
 from agent import passport
 from island import far_judge, judge, late_judge
 
-EXPECTED = {"near": 45, "far": 80, "late": 80}
+EXPECTED = {"near": 288, "far": 80, "late": 80}
 
 
 def _day7(row):
@@ -77,7 +77,7 @@ def run(joined_path, outdir):
     summary = {
         "world_snapshot": "0b33d6a0bda5bdf0c9e92d6050c284bcfc3a5881",
         "aether_passport_commit": "49ff0fefe8297ac8169683664c1236cb443f411c",
-        "paired_seed_protocol": {"near": "1001-1005", "far": "5001-5016", "late": "6001-6016"},
+        "paired_seed_protocol": {"near": "200001-200032", "far": "5001-5016", "late": "6001-6016"},
         "failed_lives": 0,
         "worlds": {},
     }
