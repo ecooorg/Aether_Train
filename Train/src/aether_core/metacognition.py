@@ -11,13 +11,14 @@ class SelfModel:
     def __init__(self): self.entries = []
     def record(self, prediction, correct):
         if not 0 <= prediction.confidence <= 1: raise ValueError("confidence must be in [0,1]")
-        self.entries.append(Entry(prediction.confidence, correct))
+        self.entries.append(Entry(float(prediction.confidence), bool(correct)))
     @property
     def count(self): return len(self.entries)
     def brier_score(self):
         return sum((e.confidence-float(e.correct))**2 for e in self.entries)/len(self.entries) if self.entries else None
     def accuracy(self): return sum(e.correct for e in self.entries)/len(self.entries) if self.entries else None
     def calibration_gap(self, bins=5):
+        if bins < 1: raise ValueError("bins must be positive")
         if not self.entries: return None
         gap, n = 0., len(self.entries)
         for i in range(bins):
