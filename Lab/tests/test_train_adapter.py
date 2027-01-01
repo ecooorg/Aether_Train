@@ -20,15 +20,18 @@ def test_transition_inducer_generalises_a_stable_feature_rule():
 def test_train_adapter_uses_the_expected_agent_contract():
     agent = TrainIsland(7)
     senses = run.w.Island(7).senses()
+    assert "smelt" not in agent.acts and "ripen" not in agent.acts
     action = agent.act(senses)
     assert isinstance(action, tuple)
     assert action[0] in {"move", "take", "put", "plant", "strike", "combine",
-                         "heat", "wet", "eat", "drink", "rest", "smelt"}
+                         "heat", "wet", "eat", "drink", "rest"}
     assert 0 <= agent.forecast((Thing(0, 0, 0),) * 5, Thing(1, 1, 1)) <= 1
     saved = agent.keep()
     before = len(agent.core.episodic.records())
     agent.restore(saved)
     assert len(agent.core.episodic.records()) == before
+    agent.act(senses | {"offers": (("smelt", "held"),), "kiln": True})
+    assert "smelt" in agent.acts
 
 
 def test_train_adapter_runs_on_all_three_frozen_world_types():

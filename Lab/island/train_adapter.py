@@ -15,8 +15,6 @@ from aether_core import Observation, TrainAgent
 from . import world as w
 from .bench import operations, plan
 from .physics import TWO_HANDED, VERBS, Thing
-from .far_laws import FAR_VERBS
-from .late_laws import LATE_VERBS
 
 DIRECTIONS = tuple(w.DIRS.items())
 PLACE_LABELS = {"shelter", "spring", "pond", "soil", "gate", "gate open", "basin",
