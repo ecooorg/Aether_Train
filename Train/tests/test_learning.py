@@ -12,6 +12,11 @@ def test_q_learning_and_replay():
     q=QLearner(seed=3); q.update("state","go",1,done=True)
     assert q.q[("state","go")]>0 and q.replay(2)==1
 
+def test_q_learning_rejects_nonfinite_values():
+    q=QLearner()
+    with pytest.raises(ValueError): q.update("s","a",float("nan"),done=True)
+    with pytest.raises(ValueError): QLearner(alpha=2)
+
 def test_curriculum_prioritises_weak_family():
     c=CurriculumScheduler(); c.record("easy",1); c.record("hard",-1)
     assert c.next_family(["easy","hard"])=="hard"
@@ -42,3 +47,25 @@ def test_prediction_calibration():
 def test_independent_seeded_benchmark():
     x=run_benchmark(100,6,50).to_dict(); y=run_benchmark(100,6,50).to_dict()
     assert x==y and x["train_accuracy"]>x["random_accuracy"]
+
+def test_run_episode_uses_next_states_available_actions():
+    class DelayedChain:
+        def reset(self):
+            self.state = 0
+            self.actions = ["advance"]
+            return self.state
+        def step(self, action):
+            if self.state == 0:
+                assert action == "advance"
+                self.state = 1
+                self.actions = ["finish"]
+                return 1, 0.0, False, {}
+            assert action == "finish"
+            self.state = 2
+            self.actions = []
+            return 2, 1.0, True, {}
+    agent = TrainAgent(seed=5)
+    for _ in range(8):
+        result = agent.run_episode(DelayedChain(), max_steps=4, family="delayed")
+        assert result["steps"] == 2 and result["return"] == 1.0
+    assert agent.learner.q[("0", "advance")] > 0

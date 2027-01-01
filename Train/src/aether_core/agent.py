@@ -9,14 +9,14 @@ from .causal import CausalModel
 from .skills import SkillLibrary
 from .counterfactual import CounterfactualEvaluator
 from .population import PolicyPopulation
-from .uncertainty import BeliefState,OutcomeTracker
+from .uncertainty import BeliefState,OutcomeTracker,DistributionShiftDetector
 
 class TrainAgent:
     """Standalone Train agent; environment owns action execution."""
     def __init__(self,memory=None,seed=0):
         self.episodic=memory or EpisodicMemory()
         self.semantic=SemanticMemory(); self.world=WorldModel()
-        self.beliefs=BeliefState(); self.outcomes=OutcomeTracker()
+        self.beliefs=BeliefState(); self.outcomes=OutcomeTracker(); self.shift_detectors={}
         self.hypotheses=HypothesisEngine(); self.planner=StrategicPlanner()
         self.self_model=SelfModel(); self.experiments=ExperimentEngine()
         self.evolution=EvolutionEngine(); self.learner=QLearner(seed=seed)
@@ -29,13 +29,39 @@ class TrainAgent:
             raise TypeError("observe expects an Observation")
         record=self.episodic.append(observation)
         self.world.ingest(observation)
-        self.beliefs.observe(observation.subject+":"+observation.predicate, observation.value)
+        key=observation.subject+":"+observation.predicate
+        self.beliefs.observe(key, observation.value)
+        if key in self.shift_detectors:
+            self.shift_detectors[key].observe(observation.value)
         return record
 
+    def fit_shift_reference(self,key,values,window_size=100,threshold=.15,min_samples=20):
+        detector=DistributionShiftDetector(window_size,threshold,min_samples)
+        detector.fit(values)
+        self.shift_detectors[str(key)]=detector
+        return detector.report()
+
+    def shift_report(self):
+        return {key:detector.report() for key,detector in self.shift_detectors.items()}
+
+    def recommend_intervention(self,actions,family="default"):
+        return self.causal.recommend_intervention(actions,group=family)
+
     def act(self,state,actions,explore=True): return self.learner.choose(state,actions,explore)
+
     def act_with_abstention(self,state,actions,min_lower_bound=.0):
         """Return an evidenced action, or None when evidence is insufficient."""
         return self.outcomes.choose(state,actions,min_lower_bound)
+
+    def act_hierarchical(self,state,actions,family="default",min_attempts=3,min_success=.7):
+        """Prefer a sufficiently reliable learned skill, otherwise use the Q policy."""
+        legal=set(actions)
+        skills=self.skills.retrieve({"state":state})
+        for skill in skills:
+            if skill.name.startswith(str(family)+":") and skill.attempts>=min_attempts and skill.success_rate>=min_success and skill.action in legal:
+                return skill.action
+        return self.act(state,actions,explore=False)
+
     def decide(self,actions): return self.planner.choose(actions)
 
     def learn(self,state,action,reward,next_state=None,next_actions=(),done=False,family="default"):
@@ -61,13 +87,13 @@ class TrainAgent:
         return {"replayed":replayed,"curriculum_difficulty":self.curriculum.difficulty(family),
                 "episode_id":obs.id,"hypothesis_id":hypothesis.id}
 
-    def run_episode(self,environment,max_steps=100,family="default",explore=True):
+    def run_episode(self,environment,max_steps=100,family="default",explore=True,hierarchical=False):
         if max_steps < 1:
             raise ValueError("max_steps must be positive")
         state=environment.reset(); total=0.; history=[]
         for _ in range(max_steps):
             actions=environment.actions
-            action=self.act(state,actions,explore)
+            action=self.act_hierarchical(state,actions,family) if hierarchical else self.act(state,actions,explore)
             next_state,reward,done,info=environment.step(action)
             next_actions=getattr(environment,"actions",actions)
             result=self.learn(state,action,reward,next_state,next_actions,done,family)
@@ -78,7 +104,7 @@ class TrainAgent:
         return {"return":total,"steps":len(history),"history":history}
 
     def predict(self,action,outcome,confidence): return Prediction(action,outcome,confidence)
-    def score_prediction(self,prediction,correct): self.self_model.record(prediction,correct)
+    def score_prediction(self,prediction,correct): return self.self_model.record(prediction,correct)
     def learn_prediction(self,prediction,correct): return self.score_prediction(prediction,correct)
     def evolve_policy_population(self,fitness): return self.population.evolve(fitness)
 
@@ -91,7 +117,6 @@ class TrainAgent:
                 "intervention_groups":len(self.causal.groups),
                 "experiments":len(self.experiments.items),
                 "source_reliability":self.semantic.source_report(),
-                "belief_keys":len(self.beliefs._counts),
-                "outcome_estimates":len(self.outcomes.counts),
-                "brier_score":self.self_model.brier_score()}
+                "belief_keys":len(self.beliefs._counts),"shift_monitors":len(self.shift_detectors),
+                "outcome_estimates":len(self.outcomes.counts),"brier_score":self.self_model.brier_score()}
 AetherAgent = TrainAgent

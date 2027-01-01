@@ -1,31 +1,53 @@
 from collections import defaultdict,deque
+import math
 import random
 
 class QLearner:
     def __init__(self,alpha=.2,gamma=.9,epsilon=.15,seed=0):
+        if not 0 < alpha <= 1 or not 0 <= gamma <= 1 or not 0 <= epsilon <= 1:
+            raise ValueError("alpha, gamma and epsilon are outside valid ranges")
         self.alpha,self.gamma,self.epsilon=alpha,gamma,epsilon
         self.rng=random.Random(seed); self.q=defaultdict(float); self.replay_buffer=deque(maxlen=5000)
+
     def key(self,state): return str(state)
     def values(self,state,actions): return {a:self.q[(self.key(state),a)] for a in actions}
+
     def choose(self,state,actions,explore=True):
+        actions=tuple(actions)
         if not actions: raise ValueError("actions cannot be empty")
-        if explore and self.rng.random()<self.epsilon: return self.rng.choice(list(actions))
+        if explore and self.rng.random()<self.epsilon: return self.rng.choice(actions)
         values=self.values(state,actions); best=max(values.values())
         return self.rng.choice([a for a,v in values.items() if v==best])
+
     def update(self,state,action,reward,next_state=None,next_actions=(),done=False):
+        reward=float(reward)
+        if not math.isfinite(reward):
+            raise ValueError("reward must be finite")
+        next_actions=tuple(next_actions)
         k=self.key(state); future=0 if done or not next_actions else max(self.values(next_state,next_actions).values())
-        old=self.q[(k,action)]; self.q[(k,action)]=old+self.alpha*(float(reward)+self.gamma*future-old)
-        self.replay_buffer.append((state,action,float(reward),next_state,tuple(next_actions),bool(done)))
+        old=self.q[(k,action)]; self.q[(k,action)]=old+self.alpha*(reward+self.gamma*future-old)
+        self.replay_buffer.append((state,action,reward,next_state,next_actions,bool(done)))
+
     def replay(self,steps=8):
+        if steps < 0: raise ValueError("replay steps cannot be negative")
         batch=[self.rng.choice(tuple(self.replay_buffer)) for _ in range(min(steps,len(self.replay_buffer)))]
         for s,a,r,ns,na,d in batch:
             k=self.key(s); future=0 if d or not na else max(self.values(ns,na).values())
             self.q[(k,a)]+=self.alpha*(r+self.gamma*future-self.q[(k,a)])
         return len(batch)
+
     def export_policy(self): return {s+"\t"+a:v for (s,a),v in self.q.items()}
+
     def import_policy(self,policy):
+        parsed={}
         for key,value in policy.items():
-            s,a=key.split("\t",1); self.q[(s,a)]=float(value)
+            if not isinstance(key,str) or "\t" not in key:
+                raise ValueError("invalid policy key")
+            numeric=float(value)
+            if not math.isfinite(numeric):
+                raise ValueError("policy values must be finite")
+            s,a=key.split("\t",1); parsed[(s,a)]=numeric
+        self.q.update(parsed)
 
 class CurriculumScheduler:
     def __init__(self): self.stats=defaultdict(lambda:[0,0.])

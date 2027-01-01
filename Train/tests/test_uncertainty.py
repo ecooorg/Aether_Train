@@ -1,5 +1,6 @@
 from aether_core.uncertainty import BeliefState, DistributionShiftDetector, OutcomeTracker
 from aether_core.agent import TrainAgent
+from aether_core.models import Observation
 
 
 def test_belief_state_tracks_partial_observations():
@@ -37,3 +38,15 @@ def test_agent_exposes_abstention_and_source_evidence():
         agent.learn("state", "right", -1, done=True, family="test")
     assert agent.act_with_abstention("state", ["left", "right"], .5) == "left"
     assert agent.semantic.source_report()["environment"]["observations"] == 160
+
+
+def test_agent_shift_monitor_and_hierarchical_skill():
+    agent = TrainAgent(seed=2)
+    agent.fit_shift_reference("sensor:state", ["normal"] * 30, window_size=20,
+                              threshold=.2, min_samples=5)
+    for _ in range(5):
+        agent.observe(Observation("sensor", "state", "anomaly"))
+    assert agent.shift_report()["sensor:state"]["shifted"]
+    for _ in range(5):
+        agent.learn("s", "go", 1, done=True, family="chain")
+    assert agent.act_hierarchical("s", ["go", "stop"], family="chain") == "go"
