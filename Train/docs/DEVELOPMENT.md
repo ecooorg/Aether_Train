@@ -1,4 +1,4 @@
-# Development status — Train 0.3.5
+# Development status — Train 0.3.6
 
 Train remains a standalone research agent. It is not connected to other Aether repositories and does not autonomously deploy code or execute external actions.
 
@@ -10,7 +10,7 @@ Train remains a standalone research agent. It is not connected to other Aether r
 4. **Hypotheses and experiments:** competing evidence-linked hypotheses, preregistration before outcomes, and transparent counterfactual action-value estimates.
 5. **Policy evolution:** numeric genomes are range-checked and recorded in an append-only hash-chain registry with ancestry. Paired bootstrap evaluation supplies confidence bounds. The promotion gate is advisory only and requires independent evidence, sample size >=30, and positive lower bounds for task success, calibration and safety. No automatic promotion or executable source mutation.
 6. **Generalisation and uncertainty:** four synthetic rule families, held-out observations, random, training-action-majority and no-replay tabular baselines, seed-cluster paired confidence intervals, a delayed-reward chain task, categorical belief tracking, Jensen-Shannon distribution-shift detection and Wilson-bound abstention.
-7. **Integrated learning loop:** transitions update episodic/world/belief memory, Q-learning/replay, curriculum, grouped intervention records, skills, source reliability and reward-pattern hypotheses. Episodes support exploration control, hierarchical skill reuse and state-dependent next-action sets.
+7. **Integrated learning loop:** transitions update episodic/world/belief memory, Q-learning/replay, curriculum, grouped intervention records, skills, source reliability and reward-pattern hypotheses. Episodes support exploration control, hierarchical skill reuse and state-dependent next-action sets. Status distinguishes completed episodes from individual memory records.
 8. **Multi-agent prototype:** specialists have separate policy tables and episodic stores; the council reports majority choice, agreement and dissent. The current specialists are not domain-trained experts and use the same tabular learner.
 9. **Read-only repository task:** static AST analysis detects syntax errors, import structure, TODO markers and selected dynamic/process execution patterns. Unified diffs can be reviewed against an allowlist without applying changes or executing code. Input is a caller-supplied text snapshot, not a live repository.
 

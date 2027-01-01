@@ -16,5 +16,6 @@ def test_population_rejects_nonfinite_fitness():
 
 def test_train_records_transition_in_memory():
     a=TrainAgent(seed=1); result=a.learn("s","a",1,done=True,family="test")
-    assert a.episodic.verify() and a.status()["episodes"]==1
+    assert a.episodic.verify() and a.status()["memory_records"]==1
+    assert a.status()["episodes"]==0
     assert a.skills.retrieve({"state":"s"}) and result["episode_id"]

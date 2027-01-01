@@ -1,4 +1,4 @@
-# Benchmark protocol — Train 0.3.5
+# Benchmark protocol — Train 0.3.6
 
 Run `train-agent benchmark --episodes 300 --seeds 20`. Each seed trains one Train agent and a tabular Q-learning ablation across four hidden action-mapping families: parity, modulo-three, modulo-five and threshold. Each family has 300 training episodes and 100 held-out evaluation observations. Both learners see the same training observations and reward mapping; Train additionally uses replay updates, while the ablation performs direct Q updates without replay.
 

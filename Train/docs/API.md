@@ -7,6 +7,7 @@
 - `act_hierarchical(state, actions, family="default", min_attempts=3, min_success=0.7)`: uses a reliable matching skill or falls back to Q-learning.
 - `learn(state, action, reward, next_state=None, next_actions=(), done=False, family="default")`: records evidence and updates learning components.
 - `run_episode(environment, max_steps=100, family="default", explore=True, hierarchical=False)`: uses the environment protocol `reset()`, `actions`, and `step(action)`; it reads the next action set after each transition.
+- `status()`: reports completed episodes separately from episodic memory record count.
 - `fit_shift_reference(key, values, ...)`, `shift_report()`: fit and inspect categorical distribution-shift monitors.
 - `recommend_intervention(actions, family="default")`: suggests the least-tested action for further study; randomization remains the environment's responsibility.
 - `LineageStore.save(...)`, `inherit(...)`, `merge(parent_paths, ...)`: durable generation snapshots and multi-parent inheritance.

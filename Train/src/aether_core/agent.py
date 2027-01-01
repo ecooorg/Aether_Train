@@ -23,6 +23,7 @@ class TrainAgent:
         self.curriculum=CurriculumScheduler(); self.causal=CausalModel()
         self.skills=SkillLibrary(); self.counterfactual=CounterfactualEvaluator(self.learner)
         self.population=PolicyPopulation(seed=seed); self.learning_steps=0
+        self.episodes_run=0
 
     def observe(self,observation):
         if not isinstance(observation, Observation):
@@ -101,6 +102,7 @@ class TrainAgent:
                             "memory_id":result["episode_id"]})
             total+=reward; state=next_state
             if done: break
+        self.episodes_run+=1
         return {"return":total,"steps":len(history),"history":history}
 
     def predict(self,action,outcome,confidence): return Prediction(action,outcome,confidence)
@@ -109,14 +111,13 @@ class TrainAgent:
     def evolve_policy_population(self,fitness): return self.population.evolve(fitness)
 
     def status(self):
-        return {"name":"Train","version":"0.3.5","episodes":len(self.episodic.records()),
-                "memory_integrity":self.episodic.verify(),"learning_steps":self.learning_steps,
-                "policy_entries":len(self.learner.q),"replay_entries":len(self.learner.replay_buffer),
-                "skills":len(self.skills.skills),"hypotheses":len(self.hypotheses._items),
-                "candidate_population":len(self.population.members),
-                "intervention_groups":len(self.causal.groups),
-                "experiments":len(self.experiments.items),
-                "source_reliability":self.semantic.source_report(),
-                "belief_keys":len(self.beliefs._counts),"shift_monitors":len(self.shift_detectors),
-                "outcome_estimates":len(self.outcomes.counts),"brier_score":self.self_model.brier_score()}
+        return {"name":"Train","version":"0.3.6","episodes":self.episodes_run,
+                "memory_records":len(self.episodic.records()),"memory_integrity":self.episodic.verify(),
+                "learning_steps":self.learning_steps,"policy_entries":len(self.learner.q),
+                "replay_entries":len(self.learner.replay_buffer),"skills":len(self.skills.skills),
+                "hypotheses":len(self.hypotheses._items),"candidate_population":len(self.population.members),
+                "intervention_groups":len(self.causal.groups),"experiments":len(self.experiments.items),
+                "source_reliability":self.semantic.source_report(),"belief_keys":len(self.beliefs._counts),
+                "shift_monitors":len(self.shift_detectors),"outcome_estimates":len(self.outcomes.counts),
+                "brier_score":self.self_model.brier_score()}
 AetherAgent = TrainAgent

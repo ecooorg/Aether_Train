@@ -50,7 +50,7 @@ def test_independent_seeded_benchmark():
     assert x["trials"]==1200 and x["delayed_chain_trials"]==300
     assert "gain_vs_no_replay" in x and "delayed_chain_gain" in x
 
-def test_run_episode_uses_next_states_available_actions():
+def test_run_episode_uses_next_states_available_actions_and_counts_episodes():
     class DelayedChain:
         def reset(self):
             self.state = 0
@@ -71,3 +71,5 @@ def test_run_episode_uses_next_states_available_actions():
         result = agent.run_episode(DelayedChain(), max_steps=4, family="delayed")
         assert result["steps"] == 2 and result["return"] == 1.0
     assert agent.learner.q[("0", "advance")] > 0
+    assert agent.status()["episodes"] == 8
+    assert agent.status()["memory_records"] == 16
