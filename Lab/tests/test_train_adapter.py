@@ -33,11 +33,11 @@ def test_train_adapter_uses_the_expected_agent_contract():
 
 def test_train_adapter_runs_on_all_three_frozen_world_types():
     near = run.life("learner", 101001, days=1, learner="train")
-    assert near["arm"] == "learner" and "1" in near["exams"]
+    assert near["arm"] == "learner" and 1 in near["exams"]
     far = far_run.life("learner", 101002, days=1, learner="train")
-    assert far["island"] == "far" and "1" in far["exams"]
+    assert far["island"] == "far" and 1 in far["exams"]
     late = late_run.life("learner", 101003, days=1, learner="train")
-    assert late["island"] == "late" and "1" in late["exams"]
+    assert late["island"] == "late" and 1 in late["exams"]
 
 
 def test_aether_resolves_to_the_exact_passport_pinned_generation():

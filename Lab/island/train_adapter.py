@@ -70,6 +70,23 @@ def _predict_tree(node, row):
     return node[1], node[2]
 
 
+def _feature_tree(rows, labels, attrs):
+    for attr in attrs:
+        if all(label == row[attr] for row, label in zip(rows, labels)):
+            return ("copy", attr, 1.0)
+    if len(set(labels)) == 1:
+        return ("const", labels[0], 1.0)
+    return ("tree", _tree(rows, labels, attrs))
+
+
+def _predict_feature(node, row):
+    if node[0] == "copy":
+        return row[node[1]], node[2]
+    if node[0] == "const":
+        return node[1], node[2]
+    return _predict_tree(node[1], row)
+
+
 class TransitionInducer:
     """Learns action effects from observed transitions, generalising over individual input features."""
     def __init__(self):
@@ -111,7 +128,7 @@ class TransitionInducer:
             feature_models = []
             for feature in range(3):
                 labels = [out[slot][feature] if out[slot] is not None else None for _, out in samples]
-                feature_models.append(_tree(rows, labels, attrs))
+                feature_models.append(_feature_tree(rows, labels, attrs))
             models.append((presence, tuple(feature_models)))
         self._cache[verb] = tuple(models)
         return self._cache[verb]
@@ -131,7 +148,7 @@ class TransitionInducer:
                 continue
             values = []
             for feature in features:
-                value, confidence = _predict_tree(feature, row)
+                value, confidence = _predict_feature(feature, row)
                 values.append(value)
                 confidences.append(confidence)
             outputs.append(Thing(*values))
