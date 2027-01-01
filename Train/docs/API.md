@@ -10,5 +10,7 @@
 - `paired_evaluation(...)`: paired bootstrap lower confidence bounds for higher-is-better metrics.
 - `CandidateRegistry.register(...)`: append-only registration of bounded numeric genomes; this does not execute or promote candidates.
 - `BeliefState`, `DistributionShiftDetector`, `OutcomeTracker`: uncertainty primitives.
+- `Specialist`, `MultiAgentCouncil`: isolated tabular specialists and transparent voting.
+- `ReadOnlyWorkspace(files)`: static analysis of caller-supplied text files only; never executes or edits them.
 
 The environment is responsible for action execution. Train has no built-in external tool access.

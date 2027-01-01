@@ -11,10 +11,10 @@ Train implements a small auditable cognitive loop, not a general intelligence.
 - **Learning:** tabular Q-learning, bounded replay, curriculum, empirical action outcome tracking and a Wilson-bound abstention interface.
 - **Shift detector:** categorical Jensen-Shannon divergence against a reference window; thresholding is a diagnostic, not an automatic reset.
 - **Causal evidence:** intervention counts are grouped by task and action, with Wilson intervals and a least-tested-action suggestion. Causal interpretation requires randomized assignment by the environment.
-- **Self-model:** Brier score, accuracy and calibration gap.
-- **Experiment engine:** preregistration required before outcomes.
-- **Evolution:** numeric policy genomes, hash-chained candidate registry, paired bootstrap comparison and human-review-only promotion gate.
-- **Lineage:** checksummed atomic snapshots; multi-parent policy averaging, compatible-skill aggregation and deduplicated episodic evidence.
+- **Self-model and experiments:** Brier score, accuracy, calibration gap and preregistration before outcomes.
+- **Evolution and lineage:** bounded numeric genomes, hash-chained candidate registry, paired bootstrap comparison, checksummed atomic snapshots and multi-parent merge. Promotion is human-review-only.
+- **Multi-agent council:** isolated specialist Q-tables and memories with transparent voting, agreement and dissent. Specialists currently share the same learning algorithm; focus labels are metadata, not proven expertise.
+- **Repository task:** read-only analysis of a supplied text snapshot; no filesystem traversal, code execution or repository modification.
 
 ## Non-negotiable boundaries
 No agent-written evaluator, hidden test access, automatic deployment, arbitrary code execution or external action adapter. Candidate generation and evaluation remain separate. Human approval is required for policy promotion and external actions.
