@@ -148,7 +148,8 @@ def test_forgetful_arm_resets_train_learning_and_world_memory_each_day():
     agent.inducer.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),))
     agent.visited.add((1, 1))
     agent.act(senses | {"day": 2, "step": senses["step"] + 1})
-    assert not agent.core.learner.q
+    assert ("state", "action") not in agent.core.learner.q
+    assert all(value == 0.0 for value in agent.core.learner.q.values())
     assert not agent.inducer.samples
     assert (1, 1) not in agent.visited
     assert "smelt" not in agent.acts
