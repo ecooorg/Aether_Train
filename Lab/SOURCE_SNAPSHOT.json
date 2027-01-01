@@ -1,0 +1,428 @@
+{
+  "source_repository": "ecooorg/Aether_Lab",
+  "source_commit": "0b33d6a0bda5bdf0c9e92d6050c284bcfc3a5881",
+  "source_tree": "1fa089111d3e0e3f02fb856b2f67a279c8ab6f64",
+  "copied_files": 83,
+  "excluded": [
+    "island/results/**",
+    "island/days.json",
+    "island/generations.json"
+  ],
+  "files": [
+    {
+      "path": "agent/README.md",
+      "blob": "f1602e327e2409c223f93d861e02279bba70789f",
+      "size": 1240
+    },
+    {
+      "path": "agent/__init__.py",
+      "blob": "417099e138f4c35154815bbbcda3093248817e86",
+      "size": 676
+    },
+    {
+      "path": "agent/history.json",
+      "blob": "2a80317759689ba598d355ea51d759ed89ee11a3",
+      "size": 325
+    },
+    {
+      "path": "agent/memory/README.md",
+      "blob": "7f7263e5f83b5a008dece59f981f80c9dcac9d42",
+      "size": 196
+    },
+    {
+      "path": "agent/passport.json",
+      "blob": "a99360814d2ec84c23c0bc8f00f2863a33804456",
+      "size": 648
+    },
+    {
+      "path": "island/README.md",
+      "blob": "12c4aff85fd53b795300bcc32db870dc292c03aa",
+      "size": 21098
+    },
+    {
+      "path": "island/__init__.py",
+      "blob": "a8edfcb320d210dd7b88caae288aaa3fd15bad3d",
+      "size": 96
+    },
+    {
+      "path": "island/agents.py",
+      "blob": "0562af4df7b3c87bc87244a85945847497a81885",
+      "size": 17193
+    },
+    {
+      "path": "island/bench.py",
+      "blob": "eef9c04f3b337c64663cdef84a34c3d4d45dc07f",
+      "size": 4988
+    },
+    {
+      "path": "island/breeder.py",
+      "blob": "d5fa118e712ad02aa97ec8cf3cf74fac5522c738",
+      "size": 6677
+    },
+    {
+      "path": "island/breeding.py",
+      "blob": "f9787123e8c63e80f2b6e4cccd7a3dc3ce63766e",
+      "size": 5479
+    },
+    {
+      "path": "island/childhood.json",
+      "blob": "fdc0605a93c5e0bc025a2c7d5e960e46d1e108de",
+      "size": 2012
+    },
+    {
+      "path": "island/childhood.py",
+      "blob": "06d1c748fb3b0c595490f0913c721edc9e90d1ed",
+      "size": 4533
+    },
+    {
+      "path": "island/compare.py",
+      "blob": "a40778b0e48a1c4a705549d570ad1809b44dc4f1",
+      "size": 2997
+    },
+    {
+      "path": "island/control.py",
+      "blob": "e11029e7bc2f68d97221a4dfd39129f7e1a50af9",
+      "size": 663
+    },
+    {
+      "path": "island/conveyor.py",
+      "blob": "d35ee00a19eb10115e65abd4e3ee738aea928f78",
+      "size": 4916
+    },
+    {
+      "path": "island/days.py",
+      "blob": "397c73316ccf6dd9601dea5a5922a9d38a115745",
+      "size": 7951
+    },
+    {
+      "path": "island/doctor.py",
+      "blob": "7b65343566fda064cd41ce340d7aeaeed984607a",
+      "size": 5500
+    },
+    {
+      "path": "island/far_exam.py",
+      "blob": "463e78858d6a7157380b0805805a603a66e1b943",
+      "size": 4408
+    },
+    {
+      "path": "island/far_judge.py",
+      "blob": "039ae4ba9ca64a07ea12ca2dca86179f8fada6d9",
+      "size": 4282
+    },
+    {
+      "path": "island/far_laws.py",
+      "blob": "38f1f14ad4651e28c4317925cb2f64acc454fde0",
+      "size": 7066
+    },
+    {
+      "path": "island/far_run.py",
+      "blob": "991e52798fd3a293930d2827d58c166e91376778",
+      "size": 7102
+    },
+    {
+      "path": "island/far_world.py",
+      "blob": "29fe286ddf16d47f379400e37e33fd6ae4597cd1",
+      "size": 8351
+    },
+    {
+      "path": "island/finder.py",
+      "blob": "9b7697e1d8d758e2296b63e90d84913364e78b75",
+      "size": 12341
+    },
+    {
+      "path": "island/foretell.py",
+      "blob": "d6a6448dc3bf9b17fda7ac078642aab3e87dd9dd",
+      "size": 5583
+    },
+    {
+      "path": "island/generation.py",
+      "blob": "097c774a00d52e5dd43ddcc1546bc82fae26c46b",
+      "size": 9391
+    },
+    {
+      "path": "island/hindsight.json",
+      "blob": "16b8050922cbb040bb30ae979275243281c9bb7f",
+      "size": 171
+    },
+    {
+      "path": "island/hindsight.py",
+      "blob": "43753b3842ad454e33a716df47a4dc3a8511e9fb",
+      "size": 5529
+    },
+    {
+      "path": "island/ideas.json",
+      "blob": "09dd49a61dc6fd53d67900dab9f8acfde6b2a9d9",
+      "size": 3747
+    },
+    {
+      "path": "island/ideas.py",
+      "blob": "c48e47aaf925c7b7c8f580ff46da0ea15ff4fc18",
+      "size": 58929
+    },
+    {
+      "path": "island/intuit.py",
+      "blob": "9d34ad9b617f64fde52f2ade1a38588a880631c4",
+      "size": 2255
+    },
+    {
+      "path": "island/intuition.py",
+      "blob": "044b505709061d99a9f53d362d7cc3e4bceabbce",
+      "size": 3191
+    },
+    {
+      "path": "island/intuition_model.py",
+      "blob": "ce48f4bbff1117999dd9eb98db01274f1896b54c",
+      "size": 8196
+    },
+    {
+      "path": "island/intuition_net.py",
+      "blob": "b73f4cf86ed1760708a248641ea665d69475d839",
+      "size": 9275
+    },
+    {
+      "path": "island/intuition_worlds.py",
+      "blob": "559ab9188aa38c5f96f549f8c0fd66083689507f",
+      "size": 2542
+    },
+    {
+      "path": "island/judge.py",
+      "blob": "9c91a3315d814b8be076ed02f4e4eb77281a8fa6",
+      "size": 5115
+    },
+    {
+      "path": "island/judgecheck.py",
+      "blob": "e2ab4dea255ede377978e7ee1962764d8b714867",
+      "size": 3606
+    },
+    {
+      "path": "island/keeper.py",
+      "blob": "ff2b0c581661e73e1df621cdece7214b9d56bdaa",
+      "size": 501
+    },
+    {
+      "path": "island/late_exam.py",
+      "blob": "c6646611c5c0155b363b739d67dd6e3da407603a",
+      "size": 2857
+    },
+    {
+      "path": "island/late_judge.py",
+      "blob": "2ccde24f28f26e2908e4c85762e624ea501dd859",
+      "size": 2320
+    },
+    {
+      "path": "island/late_laws.py",
+      "blob": "8429bb091760603983da7e04bab04023deca3ef4",
+      "size": 1304
+    },
+    {
+      "path": "island/late_run.py",
+      "blob": "f1e2b76b284ecf89dda683eb2562b09204b2d337",
+      "size": 4868
+    },
+    {
+      "path": "island/late_world.py",
+      "blob": "2e805d157de58f909d71802cd14893eb5d2f4569",
+      "size": 2549
+    },
+    {
+      "path": "island/longlife.py",
+      "blob": "6f5ba56e7326055550e9d82cf305ae527bc60d2e",
+      "size": 1135
+    },
+    {
+      "path": "island/model.py",
+      "blob": "4496e39fe50def72bb31208ace46606bc9095a31",
+      "size": 5934
+    },
+    {
+      "path": "island/physics.py",
+      "blob": "8c92a8817a6c603f8cc88c17173a1fcacfd899a0",
+      "size": 3875
+    },
+    {
+      "path": "island/planted.py",
+      "blob": "96c15be6a26f07ea724c94147540abe24ef25636",
+      "size": 1926
+    },
+    {
+      "path": "island/progress.py",
+      "blob": "7b6718f5289661e64134fb8b16b553bc7cab7095",
+      "size": 1478
+    },
+    {
+      "path": "island/proposed/__init__.py",
+      "blob": "924b94d1f72645d57c2640eff64e9e38e3b1ffcf",
+      "size": 461
+    },
+    {
+      "path": "island/proposed/qwengrow0.py",
+      "blob": "d47b2350f864309e38557cba2eadef31703f8d5b",
+      "size": 2768
+    },
+    {
+      "path": "island/proposed/qwengrow1.py",
+      "blob": "ef2cbb41fe6a67f633928d2306e1d877a2cebc95",
+      "size": 1012
+    },
+    {
+      "path": "island/proposed/qweninit1.py",
+      "blob": "e7a325882457da92a2da0666cce86753952236c3",
+      "size": 1604
+    },
+    {
+      "path": "island/proposed/qwenunder1.py",
+      "blob": "67c6dbca63c67448eba6093abf90831ecff9cc3a",
+      "size": 1716
+    },
+    {
+      "path": "island/proposer.py",
+      "blob": "e00ea516053fe7b40be36630e7a651590144131a",
+      "size": 5117
+    },
+    {
+      "path": "island/proposer_kaggle.py",
+      "blob": "fc578633e16d3ecf35a14eb9381aa5a8026ce395",
+      "size": 4201
+    },
+    {
+      "path": "island/quick.py",
+      "blob": "f3d93c2660c60573c7065d327d46da90738afc4d",
+      "size": 3703
+    },
+    {
+      "path": "island/rating.py",
+      "blob": "bbddaace2727fa1e92dd2b0635827f5bdb22757f",
+      "size": 13132
+    },
+    {
+      "path": "island/reader.py",
+      "blob": "e958849dd4f9fb0a92572b1b9b73dcd1b01e6607",
+      "size": 10389
+    },
+    {
+      "path": "island/reader_judge.py",
+      "blob": "79b4ee0d65b6fd4c8dab63e17d4890bea383d7b6",
+      "size": 5398
+    },
+    {
+      "path": "island/reader_model.py",
+      "blob": "994de5fc14ede0742ba91ee3b4a8b7f5faa61442",
+      "size": 8854
+    },
+    {
+      "path": "island/reader_net.py",
+      "blob": "0a2e9aecf5cb7ecd54a07f736ba6d651ddd6fcf9",
+      "size": 9672
+    },
+    {
+      "path": "island/reader_worlds.py",
+      "blob": "0ad1e47cb08c3d10278b313a4b2845a4ad7e48ce",
+      "size": 14405
+    },
+    {
+      "path": "island/report.py",
+      "blob": "aa69f59f71c42e72f517abb4b94a43f0249d92e1",
+      "size": 2684
+    },
+    {
+      "path": "island/rules.py",
+      "blob": "e2e0f6ba24fcf1180529d09036b17e2c335431d7",
+      "size": 9721
+    },
+    {
+      "path": "island/rulesets/hand1.json",
+      "blob": "a89983858426fb3a5826eb12ae2b07fd2092a5c9",
+      "size": 442
+    },
+    {
+      "path": "island/rulesets/r1.json",
+      "blob": "061e5adc574ccd3024d70eb095da7dd10d114116",
+      "size": 4460
+    },
+    {
+      "path": "island/rulesets/r2.json",
+      "blob": "b2c3acd1a7aaee96bc6a34feede39079d9396f05",
+      "size": 7004
+    },
+    {
+      "path": "island/rulesets/r3.json",
+      "blob": "48cf8caeff769e10f89f95e6d2f6abfc669a0a5b",
+      "size": 8153
+    },
+    {
+      "path": "island/rulesets/r4.json",
+      "blob": "7faccda54baa19960af6f3e4c8bd84fe2a0e0569",
+      "size": 10333
+    },
+    {
+      "path": "island/rulesets/r5.json",
+      "blob": "b88ce176103fbd51927e9b1455fd4d21f902db23",
+      "size": 11613
+    },
+    {
+      "path": "island/rulesets/r6.json",
+      "blob": "232dd796705d286a9a6ed40f22d5f08a051b061e",
+      "size": 12037
+    },
+    {
+      "path": "island/rulesmith.py",
+      "blob": "4003df0aab3283d3fc2c38d375e57b524d18ddf9",
+      "size": 7573
+    },
+    {
+      "path": "island/run.py",
+      "blob": "5e0894e6ae8fae65221969bdc1fc85c49d7a10a7",
+      "size": 8470
+    },
+    {
+      "path": "island/second.py",
+      "blob": "dd2676e4f4005040132143b34d2d936e7503212f",
+      "size": 7512
+    },
+    {
+      "path": "island/seeds.py",
+      "blob": "8cab8cc353dffea89c269dc236ee851a1a7a478b",
+      "size": 1282
+    },
+    {
+      "path": "island/series.py",
+      "blob": "501e30ffd23e46915205e46c2ded9501cdf12202",
+      "size": 300
+    },
+    {
+      "path": "island/theorist.py",
+      "blob": "2f57f442094b8971c022e1cd04fa114348fcd3d5",
+      "size": 11233
+    },
+    {
+      "path": "island/theory.py",
+      "blob": "bda5fb2f4779a265d56bdc0326979bd764e529c0",
+      "size": 27585
+    },
+    {
+      "path": "island/third.py",
+      "blob": "a78284c8f185df7e9504454e6b5d2e1afc64509c",
+      "size": 6815
+    },
+    {
+      "path": "island/trial.py",
+      "blob": "4cebf638cac40b31bb3e7393b2f0343d5c4b7f0e",
+      "size": 6112
+    },
+    {
+      "path": "island/voyager.py",
+      "blob": "b6c79a5a0fe44fe050ceff099bea3ff145c4ac76",
+      "size": 520
+    },
+    {
+      "path": "island/workshop.py",
+      "blob": "b03915b12137b6090efac9ee91aa6dc6faf0ba78",
+      "size": 7391
+    },
+    {
+      "path": "island/world.py",
+      "blob": "1acb8cf3b39e7eab28a1a059aca0b3dcb90601bb",
+      "size": 13068
+    }
+  ]
+}
