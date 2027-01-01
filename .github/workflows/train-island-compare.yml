@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: train-island-comparison-v8
+  group: train-island-comparison-v9
   cancel-in-progress: false
 
 jobs:

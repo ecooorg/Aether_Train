@@ -117,7 +117,8 @@ def test_harm_hook_and_exam_attempt_are_deterministic():
     agent = TrainIsland(12)
     agent.core.learner.q[("state", "action")] = 1.0
     agent.harm(random.Random(12))
-    assert not agent.core.learner.q
+    assert ("state", "action") not in agent.core.learner.q
+    assert all(value == 0.0 for value in agent.core.learner.q.values())
     things = (Thing(0, 0, 0),) * 5
     first = agent.attempt(things, Thing(1, 1, 1), 3)
     second = agent.attempt(things, Thing(1, 1, 1), 3)
