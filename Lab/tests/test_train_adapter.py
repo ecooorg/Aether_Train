@@ -636,3 +636,23 @@ def test_forgetful_control_forgets_models_but_keeps_world_and_body_history():
     assert cell in agent.seen
     assert ("gate", Thing(2, 1, 0)) in agent.special_visited
     assert agent.slips[0] == 1 and agent.moves == 12
+
+
+def test_train_collects_adjacent_crops_before_item_gathering():
+    agent = TrainIsland(181)
+    senses = run.w.Island(181).senses() | {
+        "strength": 100,
+        "damage": 0,
+        "night": False,
+        "bag": [None, None, None, None, None],
+        "offers": (),
+    }
+    x, y = senses["at"]
+    direction, (dx, dy) = next(
+        (direction, delta) for direction, delta in run.w.DIRS.items()
+        if 0 < x + delta[0] < run.w.SIZE - 1
+        and 0 < y + delta[1] < run.w.SIZE - 1)
+    cell = (x + dx, y + dy)
+    senses = senses | {"seen": {cell: ("crop", None)}}
+    agent._update_senses(senses)
+    assert ("take", direction) in agent._candidates(senses)
