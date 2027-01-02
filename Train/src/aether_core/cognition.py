@@ -37,7 +37,7 @@ class StrategicPlanner:
         """
         if horizon < 1 or beam_width < 1 or not 0 <= max_risk <= 1:
             raise ValueError("invalid planning horizon, beam width or risk budget")
-        initial = (initial_state, [], 0.0, 1.0, 0.0, 0.0)
+        initial = (initial_state, [], 0.0, 1.0, 0.0, 0.0, [initial_state])
         if goal_fn(initial_state):
             return {"actions": [], "score": 0.0, "confidence": 1.0,
                     "risk": 0.0, "cost": 0.0, "goal_reached": True,
@@ -49,7 +49,7 @@ class StrategicPlanner:
         expansions = 0
         for depth in range(1, horizon + 1):
             following = []
-            for state, plan, score, confidence, cumulative_risk, cumulative_cost in frontier:
+            for state, plan, score, confidence, cumulative_risk, cumulative_cost, states in frontier:
                 for action in actions_fn(state):
                     transition = transition_fn(state, action)
                     if transition is None:
@@ -71,7 +71,7 @@ class StrategicPlanner:
                     total_score = score + reward + self.iw * information - self.rw * risk - self.cw * cost
                     next_plan = plan + [action]
                     node = (next_state, next_plan, total_score, total_confidence,
-                            total_risk, total_cost)
+                            total_risk, total_cost, states + [next_state])
                     expansions += 1
                     if total_score > best_partial[2]:
                         best_partial = node
@@ -92,4 +92,4 @@ class StrategicPlanner:
         return {"actions": chosen[1], "score": chosen[2],
                 "confidence": chosen[3], "risk": chosen[4], "cost": chosen[5],
                 "goal_reached": best_goal is not None, "depth": len(chosen[1]),
-                "expansions": expansions}
+                "states": chosen[6], "expansions": expansions}
