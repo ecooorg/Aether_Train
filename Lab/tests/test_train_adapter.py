@@ -514,7 +514,7 @@ def test_train_goal_memory_flicker_detection_and_temporary_blocked_cells():
     assert blocked not in agent.blocked
 
     x, y = base["at"]
-    target = (1 if x > w.SIZE // 2 else w.SIZE - 2,
+    target = (1 if x > run.w.SIZE // 2 else run.w.SIZE - 2,
               1 if y > w.SIZE // 2 else w.SIZE - 2)
     other = (target[0], target[1] - 1 if target[1] > 1 else target[1] + 1)
     agent.aim = (target, 100)
