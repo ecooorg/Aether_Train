@@ -236,7 +236,7 @@ class TrainIsland:
             name, features, action, {"utility": "positive-reward"},
             reward > 0, evidence_id, evidence_domain=self.transfer_domain)
         # Promotion is automatic but deliberately conservative: repeated success on
-        # at least two independent seeds is required before another island can import it.
+        # at least two distinct world types is required before another island can import it.
         self.transfer_skills.promote(
             name, min_attempts=10, min_success=.9, min_domains=2)
 
