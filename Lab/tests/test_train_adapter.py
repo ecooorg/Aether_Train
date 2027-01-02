@@ -290,3 +290,38 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="integrity"):
         restored.load_checkpoint(path)
+
+
+def test_transition_rules_transfer_only_after_consistent_replication_in_two_worlds():
+    from island.rule_transfer import RuleLibrary
+
+    library = RuleLibrary()
+    source = Thing(0, 0, 0)
+    result = Thing(0, 0, 6)
+    for domain in ("Island", "FarIsland"):
+        for index in range(3):
+            library.record("wet", (source,), (result,), domain,
+                           f"{domain}-{index}")
+    predicted = library.predict("wet", (source,), target_domain="LateIsland")
+    assert predicted == ((result,), 1.0)
+    restored = RuleLibrary.from_export(library.export())
+    target = TrainIsland(91, transfer_rules=restored, transfer_domain="LateIsland")
+    assert target._apply("wet", source)[0] == result
+
+    # Conflicting evidence in the target world vetoes the otherwise portable rule.
+    for index in range(3):
+        library.record("wet", (source,), (Thing(0, 0, 7),), "LateIsland",
+                       f"late-conflict-{index}")
+    assert library.predict("wet", (source,), target_domain="LateIsland") is None
+
+
+def test_transition_rule_evidence_is_idempotent_and_requires_two_worlds():
+    from island.rule_transfer import RuleLibrary
+
+    library = RuleLibrary()
+    source, result = Thing(1, 2, 0), Thing(1, 2, 6)
+    for index in range(3):
+        library.record("wet", (source,), (result,), "Island", f"repeat-{index}")
+    library.record("wet", (source,), (result,), "Island", "repeat-0")
+    assert library.predict("wet", (source,)) is None
+    assert library.rules[("wet", ((1, 2, 0),))]["domains"]["Island"]["trials"] == 3
