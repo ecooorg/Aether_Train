@@ -1,7 +1,7 @@
 """Paired cross-world transfer experiment for Train.
 
-The library is trained on near and far worlds, then evaluated on held-out late-world
-seeds. A no-transfer baseline is run on the exact same target seeds first.
+The shared libraries are trained on near and far worlds, then evaluated on held-out
+late-world seeds against both no-transfer Train and the pinned Aether agent.
 """
 from __future__ import annotations
 
