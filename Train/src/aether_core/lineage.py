@@ -1,4 +1,5 @@
 """Atomic, checksummed generation snapshots with validated multi-parent inheritance."""
+import copy
 import json
 import os
 from math import isfinite
@@ -135,7 +136,7 @@ class LineageStore:
             state, action = key.split("\t", 1)
             learner.q.setdefault((state, action), value)
 
-        merged_skills = {}
+        merged_skills = {name: copy.deepcopy(skill) for name, skill in skills.skills.items()}
         conflicts = []
         for _, skill_rows, _ in validated:
             for skill in skill_rows:
@@ -149,9 +150,10 @@ class LineageStore:
                         {source: list(stats) for source, stats in skill.evidence_stats.items()})
                 elif (current.preconditions, current.action, current.effects) == (skill.preconditions, skill.action, skill.effects):
                     overlap = set(current.provenance).intersection(skill.provenance)
-                    if overlap:
-                        # Shared evidence cannot be counted twice as independent replication.
+                    if not current.provenance or not skill.provenance or overlap:
+                        # Missing or shared evidence cannot establish independent replication.
                         current.scope, current.domain = "local", None
+                        conflicts.append(skill.name)
                     else:
                         current.attempts += skill.attempts
                         current.successes += skill.successes
