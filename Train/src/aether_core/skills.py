@@ -43,10 +43,12 @@ class SkillLibrary:
             if (skill.preconditions, skill.action, skill.effects, skill.scope, skill.domain) != (
                     dict(state), action, dict(effects), effective_scope, effective_domain):
                 raise ValueError("conflicting definition for an existing skill")
+        # Evidence identifiers are idempotency keys: retries must not inflate confidence.
+        if evidence_id in skill.provenance:
+            return skill
         skill.attempts += 1
         skill.successes += int(bool(success))
-        if evidence_id not in skill.provenance:
-            skill.provenance.append(evidence_id)
+        skill.provenance.append(evidence_id)
         if evidence_domain is not None:
             domain_key = str(evidence_domain)
             if domain_key not in skill.evidence_domains:
