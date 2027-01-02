@@ -99,13 +99,16 @@ class LineageStore:
             for skill in skill_rows:
                 current = merged_skills.get(skill.name)
                 if current is None:
-                    merged_skills[skill.name] = Skill(skill.name, dict(skill.preconditions),
-                        skill.action, dict(skill.effects), skill.attempts, skill.successes,
-                        list(dict.fromkeys(skill.provenance)))
+                    merged_skills[skill.name] = Skill(
+                        skill.name, dict(skill.preconditions), skill.action,
+                        dict(skill.effects), skill.attempts, skill.successes,
+                        list(dict.fromkeys(skill.provenance)), skill.scope, skill.domain)
                 elif (current.preconditions, current.action, current.effects) == (skill.preconditions, skill.action, skill.effects):
                     current.attempts += skill.attempts
                     current.successes += skill.successes
                     current.provenance = list(dict.fromkeys(current.provenance + skill.provenance))
+                    if current.scope != "global" or skill.scope != "global" or current.domain != skill.domain:
+                        current.scope, current.domain = "local", None
                 else:
                     conflicts.append(skill.name)
         skills.skills.clear()
