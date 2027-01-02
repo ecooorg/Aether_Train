@@ -67,12 +67,10 @@ class RuleLibrary:
             return None
         if target_domain is not None and str(target_domain) in rule["domains"]:
             local = rule["domains"][str(target_domain)]
-            if local["trials"] >= min_trials:
-                local_signature, local_outcome = max(
-                    local["outcomes"].items(), key=lambda pair: pair[1]["count"])
-                if (local_outcome["count"] / local["trials"] < min_consistency
-                        or local_signature not in signatures):
-                    return None
+            # A single contradictory local observation is enough to abstain from transfer.
+            if any(signature not in signatures and outcome["count"] > 0
+                   for signature, outcome in local["outcomes"].items()):
+                return None
         output_signature = eligible[0][2]["outputs"]
         confidence = min(row[3] for row in eligible)
         return _restore_things(output_signature), confidence
