@@ -357,3 +357,38 @@ def test_transfer_trial_reports_deterministic_paired_uncertainty():
     assert first["losses"] == 1
     assert first["mean_delta"] == pytest.approx(0.05)
     assert len(first["bootstrap_95_interval"]) == 2
+
+
+def test_island_safe_probe_requires_explicit_risk_and_resumes_pending_assignment(tmp_path):
+    senses = run.w.Island(111).senses() | {
+        "bag": [Thing(0, 0, 0), None, None, None, None],
+        "water": True,
+        "heat": True,
+    }
+    agent = TrainIsland(111)
+    experiment_id = agent.design_experiment(
+        "Does wet or heat transform this item?",
+        "The wet action changes the item surface",
+        ("heat", 0), ("wet", 0), "success")
+
+    agent.act(senses, experiment_id=experiment_id,
+              safe_actions={("heat", 0): 0.2, ("wet", 0): 0.01},
+              max_experiment_risk=0.05)
+    assert agent._pending_experiment is None
+
+    step_senses = senses | {"step": senses.get("step", 0) + 1}
+    action = agent.act(step_senses, experiment_id=experiment_id,
+                       safe_actions={("heat", 0): 0.01, ("wet", 0): 0.01},
+                       max_experiment_risk=0.05)
+    assert action in (("heat", 0), ("wet", 0))
+    assert agent._pending_experiment is not None
+
+    checkpoint = tmp_path / "pending-probe.json"
+    agent.save_checkpoint(checkpoint)
+    restored = TrainIsland(111)
+    restored.load_checkpoint(checkpoint)
+    next_senses = step_senses | {"step": step_senses.get("step", 0) + 1}
+    restored._reward_transition(next_senses)
+    experiment = restored.core.experiments.items[experiment_id]
+    assert len(experiment.outcomes) == 1
+    assert restored._pending_experiment is None
