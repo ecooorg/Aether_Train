@@ -460,3 +460,66 @@ def test_target_local_transition_observation_vetoes_frozen_transferred_rule():
     predicted, _, _, confidence = target._apply("wet", source)
     assert predicted == local_output
     assert confidence > 0
+
+
+def test_train_learns_food_gain_and_delayed_harm_and_prioritizes_safe_food():
+    item = Thing(1, 2, 0)
+    senses = run.w.Island(141).senses() | {
+        "bag": [item, None, None, None, None],
+        "strength": 50,
+        "damage": 0,
+    }
+    agent = TrainIsland(141)
+    agent.food[(item.colour, item.surface)] = (10, 0)
+    assert agent.act(senses) == ("eat", 0)
+
+    learner = TrainIsland(142)
+    before = senses | {"step": 10}
+    learner.last_action = ("eat", 0)
+    learner.before = before
+    after = before | {"bag": [None, None, None, None, None],
+                      "strength": 60, "step": 11}
+    learner._reward_transition(after)
+    assert learner.food[(item.colour, item.surface)] == (10, 0)
+
+    learner.last_action = ("rest",)
+    learner.before = after
+    pain = after | {"damage": 8, "event": "pain", "step": 50}
+    learner._reward_transition(pain)
+    assert learner.food[(item.colour, item.surface)] == (10, 8)
+
+
+def test_train_goal_memory_flicker_detection_and_temporary_blocked_cells():
+    agent = TrainIsland(143)
+    base = run.w.Island(143).senses()
+    cell = (5, 5)
+    stable = ("thing", Thing(1, 1, 1))
+    for _ in range(6):
+        agent._update_senses(base | {"seen": {cell: stable}})
+    assert cell not in agent.noise_cells
+
+    changed = ("thing", Thing(2, 2, 2))
+    for label in (changed, stable, changed):
+        agent._update_senses(base | {"seen": {cell: label}})
+    assert cell in agent.noise_cells
+
+    blocked = (7, 7)
+    agent.blocked.add(blocked)
+    agent.blocked_at[blocked] = 0
+    agent.moves = 399
+    agent._update_senses(base)
+    assert blocked in agent.blocked
+    agent.moves = 400
+    agent._update_senses(base)
+    assert blocked not in agent.blocked
+
+    target = (6, 6)
+    agent.aim = (target, 100)
+    visible = base | {"seen": {
+        target: ("thing", Thing(3, 1, 2)),
+        (2, 7): ("thing", Thing(0, 2, 1)),
+    }}
+    agent._update_senses(visible)
+    expected = agent._navigate_adjacent(visible, target)
+    assert expected is not None
+    assert agent._candidates(visible) == [expected]
