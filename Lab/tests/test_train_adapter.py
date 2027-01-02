@@ -550,3 +550,28 @@ def test_noise_guard_toggle_controls_flickering_item_filter():
     unguarded = TrainIsland(147, noise_guard=False)
     unguarded.noise_cells.add(cell)
     assert any(found == cell for _, found in unguarded._visible_items(senses))
+
+
+def test_train_errand_navigates_to_and_uses_special_places_once_per_item():
+    agent = TrainIsland(151)
+    senses = run.w.Island(151).senses() | {
+        "strength": 100,
+        "damage": 0,
+        "night": False,
+        "bag": [Thing(1, 1, 1), None, None, None, None],
+    }
+    x, y = senses["at"]
+    gate = (1 if x > run.w.SIZE // 2 else run.w.SIZE - 2,
+            1 if y > run.w.SIZE // 2 else run.w.SIZE - 2)
+    senses = senses | {"seen": {gate: ("gate", None)}}
+    agent.acts = ()
+    agent._update_senses(senses)
+    first = agent._candidates(senses)
+    assert len(first) == 1 and first[0][0] == "move"
+
+    dx, dy = run.w.DIRS[first[0][1]]
+    next_senses = senses | {"at": (x + dx, y + dy)}
+    second = agent._candidates(next_senses)
+    assert len(second) == 1 and second[0][0] == "put"
+    assert ("gate", senses["bag"][0]) in agent.special_visited
+    assert agent._candidates(next_senses) == []
