@@ -201,7 +201,7 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
     assert skill.attempts == 10
     assert len(skill.evidence_domains) == 1
 
-    third = TrainIsland(43, transfer_skills=library, transfer_domain="far")
+    third = TrainIsland(41, transfer_skills=library, transfer_domain="far")
     for step in range(1, 6):
         third._record_transfer_evidence(action, 1.0, senses | {"step": step})
     skill = next(iter(library.skills.values()))
