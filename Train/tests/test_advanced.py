@@ -87,6 +87,8 @@ def test_multi_parent_lineage_merge_averages_policy_and_deduplicates_episodes(tm
     right.learner.q[("shared", "go")] = 3.0
     left.skills.record("common", {"x": 1}, "go", {"y": 2}, True, "left-evidence")
     right.skills.record("common", {"x": 1}, "go", {"y": 2}, True, "right-evidence")
+    left.skills.record("collision", {"x": 9}, "parent", {"y": 9}, True, "left-collision")
+    right.skills.record("collision", {"x": 9}, "parent", {"y": 9}, True, "right-collision")
     shared = Observation("world", "fact", 7)
     left.observe(shared); right.observe(shared)
     p1, p2, merged = tmp_path/"p1.json", tmp_path/"p2.json", tmp_path/"merged.json"
@@ -94,6 +96,8 @@ def test_multi_parent_lineage_merge_averages_policy_and_deduplicates_episodes(tm
     LineageStore(p2).save(3, None, right.learner, right.skills, {}, right.episodic)
     child = TrainAgent()
     child.learner.q[("local", "stay")] = 7.0
+    child.skills.record("local-only", {"x": 3}, "stay", {"y": 4}, True, "child-only")
+    child.skills.record("collision", {"x": 9}, "local", {"y": 8}, True, "child-collision")
     result = LineageStore(merged).merge([p1, p2], child.learner,
                                          child.skills, metrics={"merged": True})
     assert child.learner.q[("local", "stay")] == 7.0
@@ -103,6 +107,8 @@ def test_multi_parent_lineage_merge_averages_policy_and_deduplicates_episodes(tm
     assert restored.learner.q[("shared", "go")] == 2.0
     assert restored.learner.q[("local", "stay")] == 7.0
     assert restored.skills.skills["common"].attempts == 2
+    assert restored.skills.skills["collision"].action == "local"
+    assert "local-only" in restored.skills.skills
     assert len(restored.episodic.records()) == 1
 
 
