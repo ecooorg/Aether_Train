@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 from pathlib import Path
 
 def parse_range(value: str) -> list[int]:
@@ -51,9 +52,21 @@ def check_fresh(lives_root: Path | None, near_range: str, docs_root: Path | None
                 content = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
+            # Only treat explicit seed declarations/reservations as collisions.
+            # Bare decimal substrings in maps, coordinates and prose are not seed evidence.
             for seed in proposed:
-                if str(seed) in content:
+                explicit = re.search(
+                    rf"\\bseed(?:[_ -]?id)?\\s*[:=#]\\s*{seed}\\b",
+                    content, flags=re.IGNORECASE)
+                if explicit:
                     doc_collisions.append({"seed": seed, "document": str(path)})
+            reserved = re.search(
+                rf"\\b(?:reserved|used|assigned)\\s+(?:seed\\s+)?range\\s+"
+                rf"{re.escape(near_range)}\\b",
+                content, flags=re.IGNORECASE)
+            if reserved:
+                doc_collisions.extend(
+                    {"seed": seed, "document": str(path)} for seed in sorted(proposed))
     if collisions or doc_collisions:
         raise ValueError(json.dumps({"used_life_collisions": collisions,
                                      "document_collisions": doc_collisions}, indent=2))

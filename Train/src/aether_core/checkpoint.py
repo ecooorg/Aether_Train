@@ -264,7 +264,6 @@ def load_agent_checkpoint(agent, path):
     for subject, predicate, values in body.get("world", []):
         agent.world._values[(subject, predicate)] = list(values)
 
-    from collections import Counter
     agent.beliefs.prior = float(body.get("beliefs", {}).get("prior", 1.0))
     agent.beliefs._counts.clear()
     for key, counts in body.get("beliefs", {}).get("counts", []):
