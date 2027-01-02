@@ -181,3 +181,14 @@ def test_checkpoint_restores_reasoning_beliefs_and_rng(tmp_path):
     assert restored.self_model.brier_score() == source.self_model.brier_score()
     assert len(restored.experiments.items) == 1
     assert restored.learner.rng.random() == expected_next_random
+
+def test_skill_promotion_is_evidence_gated_and_explicit():
+    library = SkillLibrary()
+    for index in range(9):
+        library.record("candidate", {"x": 1}, "act", {"y": 2},
+                       True, f"trial-{index}")
+    assert not library.promote("candidate", min_attempts=10)["promoted"]
+    assert library.skills["candidate"].scope == "local"
+    library.record("candidate", {"x": 1}, "act", {"y": 2}, True, "trial-9")
+    assert library.promote("candidate", min_attempts=10)["promoted"]
+    assert library.skills["candidate"].scope == "global"
