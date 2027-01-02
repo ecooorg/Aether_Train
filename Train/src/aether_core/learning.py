@@ -1,4 +1,5 @@
 from collections import defaultdict,deque
+import json
 import math
 import random
 
@@ -48,17 +49,42 @@ class QLearner:
             self.q[(k,a)]+=self.alpha*(r+self.gamma*future-self.q[(k,a)])
         return len(batch)
 
-    def export_policy(self): return {s+"\t"+a:v for (s,a),v in self.q.items()}
+    @staticmethod
+    def _freeze_action(action):
+        if isinstance(action, list):
+            return tuple(QLearner._freeze_action(item) for item in action)
+        if isinstance(action, dict):
+            return tuple(sorted((key, QLearner._freeze_action(value))
+                                for key, value in action.items()))
+        return action
 
-    def import_policy(self,policy):
-        parsed={}
-        for key,value in policy.items():
-            if not isinstance(key,str) or "\t" not in key:
+    def export_policy(self):
+        # JSON preserves tuple/list action structure across checkpoints; the legacy
+        # tab-separated representation remains readable by import_policy.
+        return {json.dumps([state, action], separators=(",", ":"), ensure_ascii=False): value
+                for (state, action), value in self.q.items()}
+
+    def import_policy(self, policy):
+        parsed = {}
+        for key, value in policy.items():
+            if not isinstance(key, str):
                 raise ValueError("invalid policy key")
-            numeric=float(value)
+            try:
+                decoded = json.loads(key)
+            except (TypeError, ValueError):
+                decoded = None
+            if (isinstance(decoded, list) and len(decoded) == 2
+                    and isinstance(decoded[0], str)):
+                state, action = decoded
+                action = self._freeze_action(action)
+            elif "\t" in key:
+                state, action = key.split("\t", 1)
+            else:
+                raise ValueError("invalid policy key")
+            numeric = float(value)
             if not math.isfinite(numeric):
                 raise ValueError("policy values must be finite")
-            s,a=key.split("\t",1); parsed[(s,a)]=numeric
+            parsed[(state, action)] = numeric
         self.q.update(parsed)
 
 class CurriculumScheduler:

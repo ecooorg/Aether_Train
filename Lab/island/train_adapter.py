@@ -524,7 +524,7 @@ class TrainIsland:
             for slot in held:
                 if self.worth_tasting(bag[slot]) and ("eat", slot) in actions:
                     return ("eat", slot)
-        if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
+        if senses["strength"] < 15 or (senses.get("damage", 0) > 60 and senses.get("night", False)):
             target = self._special_target(senses, {"shelter"})
             move = self._navigate_adjacent(senses, target) if target else None
             return move or ("rest",)
@@ -600,9 +600,9 @@ class TrainIsland:
                         if move:
                             actions.append(move)
 
-        if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
+        if senses["strength"] < 15 or (senses.get("damage", 0) > 60 and senses.get("night", False)):
             actions.append(("rest",))
-        if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
+        if senses["strength"] < 15 or (senses.get("damage", 0) > 60 and senses.get("night", False)):
             shelter = self._special_target(senses, {"shelter"})
             move = self._navigate_adjacent(senses, shelter) if shelter else None
             if move:

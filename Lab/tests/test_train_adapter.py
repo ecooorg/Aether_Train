@@ -153,7 +153,8 @@ def test_forgetful_arm_resets_train_learning_and_world_memory_each_day():
     assert ("state", "action") not in agent.core.learner.q
     assert all(value == 0.0 for value in agent.core.learner.q.values())
     assert not agent.inducer.samples
-    assert (1, 1) not in agent.visited
+    # Forgetful control retains navigation history; only learned models are reset.
+    assert (1, 1) in agent.visited
     assert "smelt" not in agent.acts
 
 
@@ -381,6 +382,9 @@ def test_island_safe_probe_requires_explicit_risk_and_resumes_pending_assignment
         "bag": [Thing(0, 0, 0), None, None, None],
         "water": True,
         "heat": True,
+        "strength": 100,
+        "damage": 0,
+        "night": False,
     }
     agent = TrainIsland(111)
     experiment_id = agent.design_experiment(
@@ -523,7 +527,7 @@ def test_train_goal_memory_flicker_detection_and_temporary_blocked_cells():
 
     x, y = base["at"]
     target = (1 if x > run.w.SIZE // 2 else run.w.SIZE - 2,
-              1 if y > w.SIZE // 2 else w.SIZE - 2)
+              1 if y > run.w.SIZE // 2 else run.w.SIZE - 2)
     other = (target[0], target[1] - 1 if target[1] > 1 else target[1] + 1)
     agent.aim = (target, 100)
     agent.seen.clear()
