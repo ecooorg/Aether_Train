@@ -11,6 +11,7 @@ from pathlib import Path
 from statistics import mean
 
 from aether_core.skills import SkillLibrary
+from .rule_transfer import RuleLibrary
 from . import far_run, late_run, run
 
 
@@ -38,13 +39,14 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
     if set(source_seeds) & set(target_seeds):
         raise ValueError("source and target seeds must be disjoint")
 
-    run.set_transfer_library(None)
+    run.set_transfer_library(None, None)
     baseline = [late_run.life("learner", seed, days=days, learner="train")
                 for seed in target_seeds]
 
     library = SkillLibrary()
+    rules = RuleLibrary()
     sources = []
-    run.set_transfer_library(library)
+    run.set_transfer_library(library, rules)
     try:
         for seed in source_seeds:
             sources.append(run.life("learner", seed, days=days, learner="train"))
@@ -52,7 +54,7 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
         transferred = [late_run.life("learner", seed, days=days, learner="train")
                        for seed in target_seeds]
     finally:
-        run.set_transfer_library(None)
+        run.set_transfer_library(None, None)
 
     baseline_scores = [_late_score(row) for row in baseline]
     transferred_scores = [_late_score(row) for row in transferred]
@@ -73,6 +75,7 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
         "source_training": sources,
         "transfer": transferred,
         "transfer_library": exported,
+        "transfer_rules": rules.export(),
         "summary": {
             "baseline_late_mean": mean(baseline_scores),
             "transfer_late_mean": mean(transferred_scores),
@@ -80,6 +83,7 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
             "paired_deltas": deltas,
             "promoted_skill_count": len(promoted),
             "promoted_skills": [row["name"] for row in promoted],
+            "transfer_rule_count": len(rules.rules),
         },
     }
 
