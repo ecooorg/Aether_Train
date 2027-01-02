@@ -294,7 +294,7 @@ def test_lineage_inheritance_preserves_conflicting_local_skills_and_merges_indep
     source.skills.record("conflict", {"item": "x"}, "parent-action",
                          {"effect": "parent"}, True, "parent-conflict")
     source.skills.record("shared", {"item": "y"}, "combine",
-                         {"effect": "joined"}, True, "parent-shared")
+                         {"effect": "joined"}, True, "parent-shared", domain="Island")
     path = tmp_path / "lineage-guard.json"
     LineageStore(path).save(1, None, source.learner, source.skills, {})
 
@@ -304,12 +304,13 @@ def test_lineage_inheritance_preserves_conflicting_local_skills_and_merges_indep
     target.skills.record("conflict", {"item": "x"}, "local-action",
                          {"effect": "local"}, True, "local-conflict")
     target.skills.record("shared", {"item": "y"}, "combine",
-                         {"effect": "joined"}, True, "local-shared")
+                         {"effect": "joined"}, True, "local-shared", domain="Island")
     assert LineageStore(path).inherit(target.learner, target.skills)
     assert target.learner.q[("shared-policy", "act")] == 9.0
     assert target.learner.q[("local-policy", "act")] == 7.0
     assert target.skills.skills["conflict"].action == "local-action"
     assert target.skills.skills["shared"].attempts == 2
+    assert target.skills.skills["shared"].domain == "Island"
     assert set(target.skills.skills["shared"].provenance) == {
         "local-shared", "parent-shared"}
     assert LineageStore(path).inherit(target.learner, target.skills)
