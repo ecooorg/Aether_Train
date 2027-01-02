@@ -645,7 +645,9 @@ class TrainIsland:
                     for cell, label in self.seen.items())
                 x, y = senses["at"]
                 free = [direction for direction, (dx, dy) in DIRECTIONS
-                        if (x + dx, y + dy) not in self.seen]
+                        if 0 < x + dx < w.SIZE - 1 and 0 < y + dy < w.SIZE - 1
+                        and (x + dx, y + dy) not in self.seen
+                        and (x + dx, y + dy) not in self.blocked]
                 if better and free:
                     actions.append(("put", worst, self.rng.choice(free)))
 
