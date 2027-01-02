@@ -13,6 +13,7 @@ from aether_core import TrainAgent
 from aether_core.models import canonical
 from aether_core.skills import Skill, SkillLibrary
 from .physics import Thing
+from . import world as w
 
 SCHEMA_VERSION = 1
 
@@ -176,6 +177,14 @@ def load_island_checkpoint(agent, path):
                 or not 0 <= assignment_index < len(experiment.assignments)):
             raise ValueError("Pending experiment assignment is missing from core checkpoint")
 
+    parsed_slips = list(adapter.get("slips", [0] * w.SLOTS))
+    if len(parsed_slips) != w.SLOTS or any(not isinstance(value, int) or value < 0
+                                           for value in parsed_slips):
+        raise ValueError("Invalid body-slip checkpoint state")
+    parsed_moves = int(adapter.get("moves", 0))
+    if parsed_moves < 0:
+        raise ValueError("Invalid movement counter checkpoint")
+
     parsed_inducer = TransitionInducer()
     samples = adapter["inducer_samples"]
     if not isinstance(samples, dict):
@@ -242,10 +251,8 @@ def load_island_checkpoint(agent, path):
     agent.aim = state.pop("aim", None)
     agent.food = state.pop("food", {})
     agent.eaten = state.pop("eaten", None)
-    agent.slips = list(state.pop("slips", [0] * w.SLOTS))
-    agent.moves = int(state.pop("moves", 0))
-    if len(agent.slips) != w.SLOTS:
-        raise ValueError("Invalid body-slip checkpoint state")
+    agent.slips = parsed_slips
+    agent.moves = parsed_moves
     agent.cell_history = defaultdict(set, state.pop("cell_history"))
     agent.noise_cells = set(state.pop("noise_cells"))
     agent.pending = state.pop("pending")
