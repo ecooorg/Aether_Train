@@ -47,6 +47,18 @@ class SkillLibrary:
                  if all(state.get(key) == value for key, value in skill.preconditions.items())]
         return sorted(found, key=lambda skill: (skill.success_rate, skill.attempts), reverse=True)
 
+    def promote(self, name, min_attempts=10, min_success=0.9, domain=None):
+        """Explicitly mark a repeatedly successful skill as portable after an evidence gate."""
+        skill = self.skills[name]
+        if min_attempts < 1 or not 0 <= min_success <= 1:
+            raise ValueError("invalid promotion evidence threshold")
+        if skill.attempts < min_attempts or skill.success_rate < min_success:
+            return {"promoted": False, "attempts": skill.attempts,
+                    "success_rate": skill.success_rate, "required_attempts": min_attempts,
+                    "required_success_rate": min_success}
+        skill.scope, skill.domain = "global", domain
+        return {"promoted": True, "name": skill.name, "domain": domain}
+
     def transferable(self, domain=None, legal_actions=None, min_attempts=5, min_success=0.8):
         """Return only explicitly global, sufficiently evidenced skills usable in target domain."""
         if min_attempts < 1 or not 0 <= min_success <= 1:
