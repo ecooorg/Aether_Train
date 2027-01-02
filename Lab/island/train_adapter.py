@@ -527,58 +527,138 @@ class TrainIsland:
 
     def _candidates(self, senses):
         actions = []
-        occupied = [i for i, item in enumerate(senses["bag"]) if item is not None]
+        bag = senses["bag"]
+        occupied = [i for i, item in enumerate(bag) if item is not None]
+        held = {bag[i] for i in occupied}
+
         if len(occupied) < w.SLOTS:
-            for distance, cell in self._visible_items(senses):
+            for _distance, cell in self._visible_items(senses):
                 for direction, (dx, dy) in DIRECTIONS:
-                    if (senses["at"][0]+dx, senses["at"][1]+dy) == cell:
+                    if (senses["at"][0] + dx, senses["at"][1] + dy) == cell:
                         actions.append(("take", direction))
+
+        if senses["strength"] < 70:
+            for slot in occupied:
+                if self.good_food(bag[slot]) or self.worth_tasting(bag[slot]):
+                    actions.append(("eat", slot))
+
         actions.extend(self._experiment_actions(senses))
+
         if occupied and senses.get("offers"):
             offered = {name: how for name, how in senses["offers"]}
             if "smelt" in offered and senses.get("kiln"):
                 actions.extend(("smelt", slot) for slot in occupied)
             for verb, place_labels in (("steep", {"bog", "bog ready"}), ("ripen", {"pit"})):
-                if verb in offered:
-                    target = self._special_target(senses, place_labels)
-                    if target:
-                        for slot in occupied:
-                            for direction, (dx, dy) in DIRECTIONS:
-                                if (senses["at"][0]+dx, senses["at"][1]+dy) == target:
-                                    actions.append(("put", slot, direction))
+                if verb not in offered:
+                    continue
+                target = self._special_target(senses, place_labels)
+                if target:
+                    adjacent = []
+                    for direction, (dx, dy) in DIRECTIONS:
+                        if (senses["at"][0] + dx, senses["at"][1] + dy) == target:
+                            adjacent.append(direction)
+                    if adjacent:
+                        actions.extend(("put", slot, direction)
+                                       for slot in occupied for direction in adjacent)
+                    else:
+                        move = self._navigate_adjacent(senses, target)
+                        if move:
+                            actions.append(move)
+
         if senses["strength"] < 45:
             actions.append(("rest",))
+        if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
+            shelter = self._special_target(senses, {"shelter"})
+            move = self._navigate_adjacent(senses, shelter) if shelter else None
+            if move:
+                actions.insert(0, move)
+            if ("rest",) not in actions:
+                actions.append(("rest",))
+
         if not actions and self.goals == "chance":
-            moves = []
             x, y = senses["at"]
-            for direction, (dx, dy) in DIRECTIONS:
-                cell = (x + dx, y + dy)
-                if 0 < cell[0] < w.SIZE - 1 and 0 < cell[1] < w.SIZE - 1 and cell not in self.blocked:
-                    moves.append(("move", direction))
+            moves = [("move", direction) for direction, (dx, dy) in DIRECTIONS
+                     if 0 < x + dx < w.SIZE - 1 and 0 < y + dy < w.SIZE - 1
+                     and (x + dx, y + dy) not in self.blocked]
             if moves:
                 actions.append(self.rng.choice(moves))
+
         if not actions and self.goals != "chance":
-            items = self._visible_items(senses)
-            if items and len(occupied) < w.SLOTS:
-                _distance, cell = items[0]
-                move = self._navigate_adjacent(senses, cell)
-                if move:
-                    actions.append(move)
-            if not actions:
-                target = self._special_target(senses, {"spring", "pond", "shelter"})
-                if target and (senses["night"] or senses["strength"] < 25):
-                    move = self._navigate_adjacent(senses, target)
+            # Errands: carry an untried item to the resource that enables its next transformation.
+            for verb, label in (("heat", "spring"), ("wet", "pond")):
+                if verb == "wet" and senses["night"]:
+                    continue
+                waiting = [slot for slot in occupied
+                           if not self.inducer.tried(verb, (bag[slot],))]
+                if waiting:
+                    target = self._special_target(senses, {label})
+                    move = self._navigate_adjacent(senses, target) if target else None
                     if move:
                         actions.append(move)
+                        break
+
+        if not actions and self.goals != "chance":
+            # Hold one useful target long enough to reach it instead of oscillating between visible items.
+            if self.aim is not None:
+                cell, until = self.aim
+                label = self.seen.get(cell)
+                if (label and label[0] == "thing" and label[1] not in held
+                        and senses["step"] < until and len(occupied) < w.SLOTS):
+                    side = next((direction for direction, (dx, dy) in DIRECTIONS
+                                 if (senses["at"][0] + dx, senses["at"][1] + dy) == cell), None)
+                    if side:
+                        actions.append(("take", side))
+                        self.aim = None
+                    else:
+                        move = self._navigate_adjacent(senses, cell)
+                        if move:
+                            actions.append(move)
+                else:
+                    self.aim = None
+
+            if not actions and len(occupied) < w.SLOTS:
+                ranked = sorted(
+                    self._visible_items(senses),
+                    key=lambda row: self._interest(self.seen[row[1]][1], bag)
+                    - .08 * row[0], reverse=True)
+                for _distance, cell in ranked[:5]:
+                    side = next((direction for direction, (dx, dy) in DIRECTIONS
+                                 if (senses["at"][0] + dx, senses["at"][1] + dy) == cell), None)
+                    if side:
+                        actions.append(("take", side))
+                        self.aim = None
+                        break
+                    move = self._navigate_adjacent(senses, cell)
+                    if move:
+                        self.aim = (cell, senses["step"] + 40)
+                        actions.append(move)
+                        break
+                    self.seen.pop(cell, None)
+
+            if not actions and len(occupied) == w.SLOTS:
+                worth = [self._interest(item, bag) for item in bag]
+                worst = min(range(w.SLOTS), key=worth.__getitem__)
+                better = any(
+                    label and label[0] == "thing" and cell not in self.noise_cells
+                    and label[1] not in held
+                    and self._interest(label[1], bag) > worth[worst] + .3
+                    for cell, label in self.seen.items())
+                x, y = senses["at"]
+                free = [direction for direction, (dx, dy) in DIRECTIONS
+                        if (x + dx, y + dy) not in self.seen]
+                if better and free:
+                    actions.append(("put", worst, self.rng.choice(free)))
+
             if not actions:
-                candidates = [(abs(x-senses["at"][0])+abs(y-senses["at"][1]), (x,y))
-                              for x in range(1,w.SIZE-1) for y in range(1,w.SIZE-1)
-                              if (x,y) not in self.visited and (x,y) not in self.blocked]
+                candidates = [(abs(x - senses["at"][0]) + abs(y - senses["at"][1]), (x, y))
+                              for x in range(1, w.SIZE - 1) for y in range(1, w.SIZE - 1)
+                              if (x, y) not in self.visited and (x, y) not in self.blocked]
                 for _, cell in sorted(candidates):
                     step = self._path(senses["at"], cell)
                     if step:
                         actions.append(("move", step))
                         break
+
         if not actions:
             actions = [("rest",)]
         return list(dict.fromkeys(actions))
