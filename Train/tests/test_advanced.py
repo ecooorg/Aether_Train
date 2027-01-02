@@ -133,6 +133,8 @@ def test_lineage_merge_keeps_only_consistently_global_skill_scope(tmp_path):
     LineageStore(tmp_path / "merged.json").merge(
         [p1, p2], merged_agent.learner, merged_agent.skills)
     assert merged_agent.skills.skills["shared-global"].scope == "global"
+    assert merged_agent.skills.skills["shared-global"].evidence_stats == {
+        "source-a": [6, 6], "source-b": [6, 6]}
     assert merged_agent.skills.skills["mixed-scope"].scope == "local"
     assert merged_agent.skills.skills["mixed-scope"].domain is None
 
