@@ -201,5 +201,10 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
     mismatched = senses | {"night": not senses["night"]}
     mismatch_target = TrainIsland(44, transfer_skills=library)
     candidates = mismatch_target._candidates(mismatched)
-    if action not in candidates:
+    alternatives = [candidate for candidate in candidates if candidate != action]
+    if action in candidates and alternatives:
+        state = mismatch_target._flat_state(mismatched)
+        mismatch_target.core.learner.q[(mismatch_target.core.learner.key(state), alternatives[0])] = 100.0
+        assert mismatch_target.act(mismatched) == alternatives[0]
+    else:
         assert mismatch_target.act(mismatched) in candidates
