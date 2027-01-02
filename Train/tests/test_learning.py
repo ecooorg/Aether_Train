@@ -116,7 +116,8 @@ def test_skill_transfer_requires_explicit_global_scope_evidence_and_legal_action
     for index in range(6):
         source.record("portable", {"resource": "raw"}, "combine",
                       {"resource": "refined"}, index < 5, f"proof-{index}",
-                      scope="global")
+                      evidence_domain="island-a" if index < 3 else "island-b")
+    assert source.promote("portable", min_attempts=5, min_success=.8)["promoted"]
     for index in range(8):
         source.record("island-only", {"tile": "bog"}, "dig",
                       {"tile": "pit"}, True, f"local-{index}")
@@ -133,9 +134,11 @@ def test_skill_transfer_refuses_incompatible_collision():
     source, target = SkillLibrary(), SkillLibrary()
     for index in range(5):
         source.record("portable", {"resource": "raw"}, "combine",
-                      {"resource": "refined"}, True, f"proof-{index}", scope="global")
+                      {"resource": "refined"}, True, f"proof-{index}",
+                      evidence_domain="island-a" if index < 3 else "island-b")
+    assert source.promote("portable", min_attempts=5)["promoted"]
     target.record("portable", {"resource": "ore"}, "smelt",
-                  {"resource": "metal"}, True, "target-proof", scope="global")
+                  {"resource": "metal"}, True, "target-proof")
     result = target.import_transferable(source, legal_actions={"combine"})
     assert result["skipped_conflicts"] == ["portable"]
     assert target.skills["portable"].action == "smelt"
@@ -143,8 +146,11 @@ def test_skill_transfer_refuses_incompatible_collision():
 
 def test_checkpoint_preserves_skill_transfer_metadata(tmp_path):
     source = TrainAgent(seed=7)
-    source.skills.record("portable", {"resource": "raw"}, "combine",
-                         {"resource": "refined"}, True, "proof", scope="global")
+    for index in range(5):
+        source.skills.record("portable", {"resource": "raw"}, "combine",
+                             {"resource": "refined"}, True, f"proof-{index}",
+                             evidence_domain="island-a" if index < 3 else "island-b")
+    assert source.skills.promote("portable", min_attempts=5)["promoted"]
     path = tmp_path / "transfer.json"
     source.save_checkpoint(path)
     restored = TrainAgent(seed=8)
@@ -210,10 +216,12 @@ def test_skill_promotion_is_evidence_gated_and_explicit():
     library = SkillLibrary()
     for index in range(9):
         library.record("candidate", {"x": 1}, "act", {"y": 2},
-                       True, f"trial-{index}")
+                       True, f"trial-{index}",
+                       evidence_domain="island-a" if index < 5 else "island-b")
     assert not library.promote("candidate", min_attempts=10)["promoted"]
     assert library.skills["candidate"].scope == "local"
-    library.record("candidate", {"x": 1}, "act", {"y": 2}, True, "trial-9")
+    library.record("candidate", {"x": 1}, "act", {"y": 2}, True, "trial-9",
+                   evidence_domain="island-b")
     assert library.promote("candidate", min_attempts=10)["promoted"]
     assert library.skills["candidate"].scope == "global"
 
@@ -221,7 +229,8 @@ def test_skill_promotion_is_evidence_gated_and_explicit():
 def test_promoted_skill_keeps_global_scope_when_more_evidence_arrives():
     library = SkillLibrary()
     for index in range(5):
-        library.record("portable", {"x": 1}, "act", {"y": 2}, True, f"e-{index}")
+        library.record("portable", {"x": 1}, "act", {"y": 2}, True, f"e-{index}",
+                       evidence_domain="island-a" if index < 3 else "island-b")
     assert library.promote("portable", min_attempts=5)["promoted"]
     library.record("portable", {"x": 1}, "act", {"y": 2}, True, "e-5")
     assert library.skills["portable"].scope == "global"
