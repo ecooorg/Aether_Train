@@ -42,6 +42,8 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
     run.set_transfer_library(None, None)
     baseline = [late_run.life("learner", seed, days=days, learner="train")
                 for seed in target_seeds]
+    aether = [late_run.life("learner", seed, days=days, learner=run.AETHER_LEARNER)
+              for seed in target_seeds]
 
     library = SkillLibrary()
     rules = RuleLibrary()
@@ -57,9 +59,12 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
         run.set_transfer_library(None, None)
 
     baseline_scores = [_late_score(row) for row in baseline]
+    aether_scores = [_late_score(row) for row in aether]
     transferred_scores = [_late_score(row) for row in transferred]
     deltas = [after - before for before, after in
               zip(baseline_scores, transferred_scores, strict=True)]
+    aether_deltas = [after - baseline_score for baseline_score, after in
+                     zip(aether_scores, transferred_scores, strict=True)]
     exported = library.export()
     promoted = [row for row in exported if row.get("scope") == "global"]
     return {
@@ -72,15 +77,19 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
             "judges_changed": False,
         },
         "baseline": baseline,
+        "aether": aether,
         "source_training": sources,
         "transfer": transferred,
         "transfer_library": exported,
         "transfer_rules": rules.export(),
         "summary": {
             "baseline_late_mean": mean(baseline_scores),
+            "aether_late_mean": mean(aether_scores),
             "transfer_late_mean": mean(transferred_scores),
-            "paired_mean_delta": mean(deltas),
-            "paired_deltas": deltas,
+            "transfer_minus_baseline_mean": mean(deltas),
+            "transfer_minus_aether_mean": mean(aether_deltas),
+            "paired_transfer_minus_baseline": deltas,
+            "paired_transfer_minus_aether": aether_deltas,
             "promoted_skill_count": len(promoted),
             "promoted_skills": [row["name"] for row in promoted],
             "transfer_rule_count": len(rules.rules),
