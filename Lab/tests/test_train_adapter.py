@@ -218,12 +218,22 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
         assert mismatch_target.act(mismatched) in candidates
 
 def test_runner_labels_transfer_evidence_by_actual_world_type():
-    near = run.make("learner", 51, run.w.Island(51), "train")
-    far = far_run.make("learner", 52, far_run.FarIsland(52), "train")
-    late = late_run.make("learner", 53, late_run.LateIsland(53), "train")
-    assert near.transfer_domain == "Island"
-    assert far.transfer_domain == "FarIsland"
-    assert late.transfer_domain == "LateIsland"
+    from aether_core.skills import SkillLibrary
+
+    library = SkillLibrary()
+    run.set_transfer_library(library)
+    try:
+        near = run.make("learner", 51, run.w.Island(51), "train")
+        far = far_run.make("learner", 52, far_run.FarIsland(52), "train")
+        late = late_run.make("learner", 53, late_run.LateIsland(53), "train")
+        assert near.transfer_domain == "Island"
+        assert far.transfer_domain == "FarIsland"
+        assert late.transfer_domain == "LateIsland"
+        assert near.transfer_skills is library
+        assert far.transfer_skills is library
+        assert late.transfer_skills is library
+    finally:
+        run.set_transfer_library(None)
 
 def test_daily_keep_restore_preserves_shared_transfer_library_identity():
     from aether_core.skills import SkillLibrary
