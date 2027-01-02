@@ -481,6 +481,25 @@ class TrainIsland:
         outputs, confidence = self.inducer.predict(verb, inputs)
         return max(0.0, 1.0 - confidence) + (.3 if outputs != tuple(inputs) else 0.0)
 
+    def _novelty(self, action, senses):
+        verb, *slots = action
+        inputs = tuple(senses["bag"][slot] for slot in slots)
+        if self.goals == "chance":
+            return self.rng.random() * .9
+        if self.inducer.tried(verb, inputs):
+            return 0.0
+        outputs, confidence = self.inducer.predict(verb, inputs)
+        changes = outputs != inputs
+        return 2 * max(0.0, 1.0 - confidence) + .5 * (1.0 - confidence) + (.3 if changes else 0.0)
+
+    def _best_novel_action(self, senses, actions):
+        operations = [action for action in actions if action[0] in VERBS]
+        if not operations:
+            return None
+        best = max(operations, key=lambda action: (
+            self._novelty(action, senses), self.rng.random()))
+        return best if self._novelty(best, senses) > .45 else None
+
     def _interest(self, thing, bag=()):
         if self.goals == "chance":
             return 2 * self.rng.random()
@@ -754,8 +773,10 @@ class TrainIsland:
             self._pending_experiment = (experiment_id, probe["assignment"]["index"])
         else:
             self._pending_experiment = None
-            policy_action = self.core.act_exploratory(
-                state, actions, exploration_weight=.65)
+            novel_action = self._best_novel_action(senses, actions)
+            policy_action = (novel_action if novel_action is not None
+                             else self.core.act_exploratory(
+                                 state, actions, exploration_weight=.65))
             chosen = policy_action
             if inherited:
                 # Transfer is a prior, not a command: a strong local Q preference can veto it.
