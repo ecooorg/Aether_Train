@@ -25,6 +25,7 @@ class TrainAgent:
         self.skills=SkillLibrary(); self.counterfactual=CounterfactualEvaluator(self.learner)
         self.population=PolicyPopulation(seed=seed); self.learning_steps=0
         self.episodes_run=0
+        self.active_plan=[]; self.plan_states=[]; self.plan_index=0
 
     def observe(self,observation):
         if not isinstance(observation, Observation):
@@ -77,7 +78,41 @@ class TrainAgent:
     def decide(self,actions): return self.planner.choose(actions)
 
     def plan(self, initial_state, actions_fn, transition_fn, goal_fn, **kwargs):
-        return self.planner.search(initial_state, actions_fn, transition_fn, goal_fn, **kwargs)
+        result = self.planner.search(initial_state, actions_fn, transition_fn, goal_fn, **kwargs)
+        if result["goal_reached"]:
+            self.active_plan = list(result["actions"])
+            self.plan_states = list(result["states"])
+            self.plan_index = 0
+        else:
+            self.clear_plan()
+        return result
+
+    def clear_plan(self):
+        self.active_plan, self.plan_states, self.plan_index = [], [], 0
+
+    def next_planned_action(self, state, legal_actions):
+        if not self.active_plan:
+            return None
+        if (self.plan_index >= len(self.active_plan)
+                or state != self.plan_states[self.plan_index]):
+            self.clear_plan()
+            return None
+        action = self.active_plan[self.plan_index]
+        if action not in set(legal_actions):
+            self.clear_plan()
+            return None
+        return action
+
+    def advance_plan(self, next_state):
+        if not self.active_plan:
+            return False
+        if next_state != self.plan_states[self.plan_index + 1]:
+            self.clear_plan()
+            return False
+        self.plan_index += 1
+        if self.plan_index >= len(self.active_plan):
+            self.clear_plan()
+        return True
 
     def choose_experimental_action(self, experiment_id, context, legal_actions,
                                    safe_actions, max_risk=0.05):
@@ -122,8 +157,14 @@ class TrainAgent:
         state=environment.reset(); total=0.; history=[]
         for _ in range(max_steps):
             actions=environment.actions
-            action=self.act_hierarchical(state,actions,family) if hierarchical else self.act(state,actions,explore)
+            planned_action = self.next_planned_action(state, actions)
+            if planned_action is not None:
+                action = planned_action
+            else:
+                action=self.act_hierarchical(state,actions,family) if hierarchical else self.act(state,actions,explore)
             next_state,reward,done,info=environment.step(action)
+            if planned_action is not None:
+                self.advance_plan(next_state)
             next_actions=getattr(environment,"actions",actions)
             result=self.learn(state,action,reward,next_state,next_actions,done,family)
             history.append({"state":state,"action":action,"reward":reward,"info":info,
