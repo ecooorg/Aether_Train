@@ -82,6 +82,8 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
         for seed in source_seeds:
             sources.append(run.life("learner", seed, days=days, learner="train"))
             sources.append(far_run.life("learner", seed, days=days, learner="train"))
+        # Freeze source evidence before any target life to prevent evaluation leakage.
+        run.set_transfer_library(library, rules, read_only=True)
         transferred = [late_run.life("learner", seed, days=days, learner="train")
                        for seed in target_seeds]
         transfer_forgetful = [late_run.life("forgetful", seed, days=days, learner="train")
