@@ -72,6 +72,9 @@ def save_agent_checkpoint(agent, path, metadata=None):
         "experiment_rng_state": agent.experiments.rng.getstate(),
         "counters": {"episodes_run": agent.episodes_run,
                     "learning_steps": agent.learning_steps},
+        "active_plan": list(agent.active_plan),
+        "plan_states": list(agent.plan_states),
+        "plan_index": agent.plan_index,
     }
     envelope = {"record": body, "digest": sha256(canonical(body).encode()).hexdigest()}
     target = Path(path)
@@ -158,6 +161,15 @@ def load_agent_checkpoint(agent, path):
             int(row.get("successes", 0)), list(row.get("provenance", [])),
             row.get("scope", "local"), row.get("domain"),
             list(row.get("evidence_domains", [])), evidence_stats))
+    parsed_active_plan = [_tuplify(action) for action in body.get("active_plan", [])]
+    parsed_plan_states = [_tuplify(state) for state in body.get("plan_states", [])]
+    parsed_plan_index = int(body.get("plan_index", 0))
+    if ((parsed_active_plan and len(parsed_plan_states) != len(parsed_active_plan) + 1)
+            or (not parsed_active_plan and parsed_plan_states)
+            or parsed_plan_index < 0
+            or (parsed_active_plan and parsed_plan_index >= len(parsed_active_plan))
+            or (not parsed_active_plan and parsed_plan_index != 0)):
+        raise ValueError("Invalid checkpoint plan state")
     parsed_hypotheses = [Hypothesis(**row) for row in body.get("hypotheses", [])]
     parsed_experiments = []
     for row in body.get("experiments", []):
@@ -225,6 +237,9 @@ def load_agent_checkpoint(agent, path):
     agent.experiments.items = {e.id: e for e in parsed_experiments}
     if "experiment_rng_state" in body:
         agent.experiments.rng.setstate(_tuplify(body["experiment_rng_state"]))
+    agent.active_plan = parsed_active_plan
+    agent.plan_states = parsed_plan_states
+    agent.plan_index = parsed_plan_index
 
     counters = body.get("counters", {})
     agent.episodes_run = int(counters.get("episodes_run", 0))
