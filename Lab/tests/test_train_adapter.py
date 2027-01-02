@@ -583,3 +583,21 @@ def test_train_errand_navigates_to_and_uses_special_places_once_per_item():
     assert len(second) == 1 and second[0][0] == "put"
     assert ("gate", senses["bag"][0]) in agent.special_visited
     assert all(action[0] != "put" for action in agent._candidates(next_senses))
+
+
+def test_model_based_novelty_prioritizes_unexplored_transformations():
+    agent = TrainIsland(161)
+    item = Thing(1, 2, 0)
+    senses = run.w.Island(161).senses() | {
+        "bag": [item, None, None, None, None],
+        "strength": 100,
+        "damage": 0,
+        "night": False,
+        "heat": True,
+        "water": True,
+    }
+    agent.inducer.record("heat", (item,), (Thing(1, 2, 1),))
+    heat = ("heat", 0)
+    wet = ("wet", 0)
+    assert agent._novelty(wet, senses) > agent._novelty(heat, senses)
+    assert agent._best_novel_action(senses, [heat, wet]) == wet
