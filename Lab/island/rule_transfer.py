@@ -23,7 +23,8 @@ class RuleLibrary:
     def record(self, verb, inputs, outputs, domain, evidence_id):
         inputs = tuple(inputs)
         outputs = tuple(outputs)
-        if not inputs or any(item is None for item in inputs):
+        if (not inputs or len(outputs) != len(inputs)
+                or any(item is None for item in inputs)):
             return False
         evidence_id = str(evidence_id)
         key = (str(verb), _thing_signature(inputs))
@@ -113,6 +114,8 @@ class RuleLibrary:
                     count = int(outcome["count"])
                     outputs = tuple(None if item is None else tuple(item)
                                     for item in outcome["outputs"])
+                    if len(outputs) != len(inputs):
+                        raise ValueError("transferred rule input/output arity mismatch")
                     if count < 0:
                         raise ValueError("invalid transferred rule outcome count")
                     outcomes[signature] = {"count": count, "outputs": outputs}
