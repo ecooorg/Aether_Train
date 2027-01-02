@@ -87,7 +87,7 @@ class TrainAgent:
 
     def plan(self, initial_state, actions_fn, transition_fn, goal_fn, **kwargs):
         result = self.planner.search(initial_state, actions_fn, transition_fn, goal_fn, **kwargs)
-        if result["goal_reached"]:
+        if result["goal_reached"] and result["actions"]:
             self.active_plan = list(result["actions"])
             self.plan_states = list(result["states"])
             self.plan_index = 0
