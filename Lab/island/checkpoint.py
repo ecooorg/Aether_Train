@@ -84,6 +84,7 @@ def _adapter_state(agent):
         "cell_history": dict(agent.cell_history),
         "noise_cells": agent.noise_cells,
         "pending": agent.pending,
+        "special_visited": agent.special_visited,
         "last_action": agent.last_action,
         "before": agent.before,
         "previous_state": agent.previous_state,
@@ -256,6 +257,7 @@ def load_island_checkpoint(agent, path):
     agent.cell_history = defaultdict(set, state.pop("cell_history"))
     agent.noise_cells = set(state.pop("noise_cells"))
     agent.pending = state.pop("pending")
+    agent.special_visited = set(state.pop("special_visited", set()))
     agent.last_action = state.pop("last_action")
     agent.before = state.pop("before")
     agent.previous_state = state.pop("previous_state")
