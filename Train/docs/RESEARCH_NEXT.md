@@ -20,7 +20,7 @@
 
 1. **Persistent experience:** add checkpoint/resume to the island runner at episode/day boundaries; test exact resume equivalence and corruption recovery.
 2. **Causal discovery:** log explicit preconditions, interventions, controls, delayed outcomes and confounders; introduce randomized safe probes with preregistered metrics.
-3. **Transfer:** separate world-invariant skill/effect models from island-specific coordinates, resource locations and survival policies. Evaluate zero-shot transfer, fine-tuning and negative transfer on unseen island seeds.
+3. **Transfer:** skills now carry local/global scope, source-domain evidence and an optional target domain. `promote()` requires repeated success replicated across at least two source domains; `TrainIsland` can consume a supplied library but only selects a transferred action when its preconditions match and the action is legal. Lineage merges demote skills to local when parents disagree on portability. Next, discover invariant state/effect abstractions that match across islands, then evaluate zero-shot transfer, fine-tuning and negative transfer on unseen seeds.
 4. **Long-horizon planning:** evaluate multi-step plans against the same judge with ablations for memory, causal model, exploration and planning horizon.
 5. **Comparison discipline:** rerun all three worlds on new paired seeds, report every judge mark and failure, and retain per-seed raw results.
 
@@ -45,6 +45,13 @@ restored.load_checkpoint("runs/agent.json")
 
 ## Randomized experiments (implemented primitive)
 
-`ExperimentEngine` now supports preregistered, balanced random assignment between control and treatment within each recorded context stratum. `record_trial()` stores the assigned arm, context and measured outcome together; `summary()` reports arm means, a treatment-minus-control estimate and an approximate 95% interval. The assignment RNG is seeded from Train's seed and persisted in the agent checkpoint, so a resumed run can continue the assignment stream.
+`ExperimentEngine` now supports preregistered, balanced random assignment between control and treatment within each recorded context stratum. `record_trial()` stores the assigned arm, context and measured outcome together; `summary()` reports arm means, a treatment-minus-control estimate and an approximate 95% interval. The assignment RNG is seeded from Train's seed and persisted in the agent checkpoint, so a resumed run can continue the assignment stream. This is a reusable experiment primitive; it is not yet wired into island action selection.
 
 This is an experiment-design primitive, not yet an island-level causal result. The island adapter still needs to nominate genuinely comparable legal actions, define a safety gate, execute the assigned arm, and record delayed outcomes and confounders. The reported interval is a simple independent-samples approximation and should not be interpreted as reliable with tiny samples or clustered/repeated observations.
+
+
+## Cross-domain skill transfer (implemented primitive and adapter hook)
+
+A skill starts local. The only supported promotion path requires both an attempt/success threshold and evidence from at least two distinct `evidence_domain` values. The island adapter tags experience with its source seed, accepts an optional `transfer_skills` library, and checks legal actions and exact learned preconditions before using a transferred action. Checkpoints and lineage snapshots retain source-domain evidence; multi-parent merges conservatively demote a skill if portability or target-domain metadata disagree.
+
+The current state precondition remains exact. This is deliberately conservative but limits zero-shot reuse when coordinates, day, inventory or other state features differ. A learned world-invariant abstraction and cross-island held-out evaluation are still required before claiming robust transfer.
