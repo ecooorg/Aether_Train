@@ -62,7 +62,7 @@ def check_fresh(lives_root: Path | None, near_range: str, docs_root: Path | None
                     doc_collisions.append({"seed": seed, "document": str(path)})
             reserved = re.search(
                 rf"\b(?:reserved|used|assigned)\s+(?:seed\s+)?range\s+"
-                rf"{re.escape(near_range)}\\b",
+                rf"{re.escape(near_range)}\b",
                 content, flags=re.IGNORECASE)
             if reserved:
                 doc_collisions.extend(
