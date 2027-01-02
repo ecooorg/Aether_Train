@@ -624,7 +624,7 @@ class TrainIsland:
                 if verb == "wet" and senses["night"]:
                     continue
                 waiting = [slot for slot in occupied
-                           if not self.inducer.tried(verb, (bag[slot],))]
+                           if self._novelty((verb, slot), senses) > .9]
                 if waiting:
                     target = self._special_target(senses, {label})
                     move = self._navigate_adjacent(senses, target) if target else None
