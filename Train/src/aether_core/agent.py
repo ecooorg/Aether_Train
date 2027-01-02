@@ -106,7 +106,7 @@ class TrainAgent:
             self.clear_plan()
             return None
         action = self.active_plan[self.plan_index]
-        if action not in legal_actions:
+        if not any(_same_state(action, legal) for legal in legal_actions):
             self.clear_plan()
             return None
         return action
