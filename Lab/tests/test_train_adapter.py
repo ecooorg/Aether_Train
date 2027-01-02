@@ -244,6 +244,9 @@ def test_runner_labels_transfer_evidence_by_actual_world_type():
         assert near.transfer_rules is rules
         assert far.transfer_rules is rules
         assert late.transfer_rules is rules
+        run.set_transfer_library(library, rules, read_only=True)
+        frozen = run.make("learner", 54, run.w.Island(54), "train")
+        assert frozen.transfer_read_only is True
     finally:
         run.set_transfer_library(None, None)
 
