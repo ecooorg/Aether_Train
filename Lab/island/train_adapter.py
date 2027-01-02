@@ -173,11 +173,12 @@ class TrainIsland:
     acts = tuple(VERBS)
 
     def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
-                 goals: str = "own", rote: bool = False):
+                 goals: str = "own", rote: bool = False, transfer_skills=None):
         self.seed = int(seed)
         self.rng = random.Random(f"train-island:{seed}")
         self.exam_rng = random.Random(f"train-island-exam:{seed}")
         self.core = TrainAgent(seed=seed)
+        self.transfer_skills = transfer_skills
         self.inducer = TransitionInducer()
         self.memory = bool(memory)
         self.noise_guard = bool(noise_guard)
@@ -272,7 +273,8 @@ class TrainIsland:
             next_actions = self._candidates(senses)
             try:
                 self.core.learn(self.previous_state, action, reward, state, next_actions,
-                                done=False, family="island")
+                                done=False, family="island",
+                                evidence_domain=f"island-seed:{self.seed}")
             except (ValueError, TypeError):
                 pass
         self._update_number += 1
@@ -469,7 +471,13 @@ class TrainIsland:
                                        "offers": list(senses.get("offers", ())) }))
         actions = self._candidates(senses)
         # Survival and gathering have deterministic priority; Train's policy chooses among genuinely novel experiments.
-        chosen = self.core.act_exploratory(state, actions, exploration_weight=.65)
+        inherited = []
+        if self.transfer_skills is not None:
+            inherited = [skill for skill in self.transfer_skills.transferable(
+                legal_actions=actions, min_attempts=5, min_success=.8, min_domains=2)
+                if skill.preconditions.get("state") == state]
+        chosen = (inherited[0].action if inherited
+                  else self.core.act_exploratory(state, actions, exploration_weight=.65))
         self.previous_state = state
         self.before = senses
         self.last_action = chosen
