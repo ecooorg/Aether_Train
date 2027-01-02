@@ -38,3 +38,8 @@ After a run, `python compare_results.py joined.json --out reports` creates per-c
 ## Interpretation
 
 Report every judge mark, raw exam shares, per-seed outcomes, failures and runtime. Do not pool worlds or hide failed lives. A pass on Aether's bars is not by itself evidence of superiority; a comparative claim needs uncertainty intervals and a separate new-seed replication.
+
+
+## Cross-world transfer reproduction
+
+The comparison workflow also runs `island.transfer_trial`: Train learns shared skill and exact-transition libraries on near and far source lives with seeds 200001–200008, then freezes those libraries in read-only mode and evaluates on the fixed late-judge seeds 6001–6016. It runs no-transfer Train and the pinned Aether agent on the same target seeds, plus their forgetting controls, and invokes the unchanged `late_judge` for all three variants. The source seeds are reused training seeds and the target seeds are fixed/reused judge seeds; this is a transfer reproduction, not an independent fresh-seed holdout. Raw paired deltas and bootstrap intervals are retained in the transfer artifact.
