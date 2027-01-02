@@ -203,7 +203,9 @@ class ExperimentEngine:
             row = {"context_key": context_key, "control_n": len(control_values),
                    "treatment_n": len(treatment_values)}
             if control_values and treatment_values:
-                row["difference"] = mean(treatment_values) - mean(control_values)
+                row["control_mean"] = mean(control_values)
+                row["treatment_mean"] = mean(treatment_values)
+                row["difference"] = row["treatment_mean"] - row["control_mean"]
                 weight = len(control_values) + len(treatment_values)
                 weighted_differences.append(weight * row["difference"])
                 weighted_variances.append(
