@@ -113,15 +113,17 @@ def test_hypothesis_evidence_is_idempotent():
 def test_lineage_merge_keeps_only_consistently_global_skill_scope(tmp_path):
     left, right = TrainAgent(seed=1), TrainAgent(seed=2)
     for agent, evidence in ((left, "left"), (right, "right")):
-        agent.skills.record("shared-global", {"x": 1}, "act", {"y": 2},
-                            True, evidence, evidence_domain="world-left" if evidence == "left" else "world-right")
-        agent.skills.record("mixed-scope", {"a": 1}, "move", {"b": 2},
-                             True, evidence + "-mixed",
-                             evidence_domain="world-left" if evidence == "left" else "world-right")
-        assert agent.skills.promote("shared-global", min_attempts=1,
+        for source_domain in ("source-a", "source-b"):
+            agent.skills.record("shared-global", {"x": 1}, "act", {"y": 2},
+                                True, evidence + "-" + source_domain,
+                                evidence_domain=source_domain)
+            agent.skills.record("mixed-scope", {"a": 1}, "move", {"b": 2},
+                                True, evidence + "-mixed-" + source_domain,
+                                evidence_domain=source_domain)
+        assert agent.skills.promote("shared-global", min_attempts=2,
                                     min_success=1.0)["promoted"]
         if evidence == "left":
-            assert agent.skills.promote("mixed-scope", min_attempts=1,
+            assert agent.skills.promote("mixed-scope", min_attempts=2,
                                         min_success=1.0)["promoted"]
     p1, p2 = tmp_path / "left.json", tmp_path / "right.json"
     LineageStore(p1).save(1, None, left.learner, left.skills, {})
