@@ -164,8 +164,10 @@ def load_agent_checkpoint(agent, path):
         experiment_row = dict(row)
         experiment_row["control"] = _tuplify(experiment_row["control"])
         experiment_row["treatment"] = _tuplify(experiment_row["treatment"])
-        experiment_row["assignments"] = _tuplify(experiment_row.get("assignments", []))
-        experiment_row["outcomes"] = _tuplify(experiment_row.get("outcomes", []))
+        experiment_row["assignments"] = [
+            _tuplify(item) for item in experiment_row.get("assignments", [])]
+        experiment_row["outcomes"] = [
+            _tuplify(item) for item in experiment_row.get("outcomes", [])]
         parsed_experiments.append(Experiment(**experiment_row))
 
     # All parsing and integrity checks happen before the live agent is mutated.
