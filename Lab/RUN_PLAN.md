@@ -11,13 +11,13 @@
 
 | World | Seeds | Judge | Freshness |
 | --- | --- | --- | --- |
-| Main island | 200001–200032 | `island.judge` | New 32-seed block; checked against all kept `Aether-data/lab/island` lives and canonical Aether seed documents immediately before the run |
+| Main island | 200001–200032 | `island.judge` | Used by the completed comparison run 53203563344; not a fresh holdout for subsequent replications |
 | Far island | 5001–5016 | `island.far_judge` | Fixed by the unchanged judge; used in the original Aether far-island judged series |
 | Late-cause island | 6001–6016 | `island.late_judge` | Fixed by the unchanged judge; used in the original Aether late-cause judged series |
 
 Both contestants receive the same seed on each world. The main-island comparison has 32 fresh paired worlds. Far and late use the exact seed IDs hardcoded into the Aether judges; those are reproductions of the existing far/late test suites, not fresh holdouts. The original far/late judged series were used for Voyager/Keeper; this run asks the passport-pinned Mizar and Train on those same worlds. The workflow does not edit or relax the judges to accept different seeds.
 
-The main-island seed check is fail-closed against the current canonical Aether seed documents. The private `Aether-data` repository is not available to the Aether_Train Actions token, so the automated workflow cannot certify absence from every private kept life. The selected 200001–200032 block is beyond the ranges in the published Aether seed plan; the script also accepts `--lives-root` for a full local check when that private store is available. If a collision is found in the documents or supplied lives root, the run stops before loading either contestant.
+The workflow's seed check scans only the canonical documents checked out by the job; it does not receive a private Aether-data lives root, and its own output correctly reports `private_data_ledger_checked: false`. The earlier statement that all kept lives had been checked was too strong and is withdrawn. The 200001–200032 near block was used by run 53203563344, so it is no longer fresh. Far and late seeds are fixed by their unchanged judges and were already used in the earlier judged series. Any new-seed claim requires a complete local scan of the private lives store via `check_fresh_seeds.py --lives-root`; until that scan is performed, report these series as reproductions on reused/fixed seeds, not fresh holdouts.
 
 ## Arms and controls
 
