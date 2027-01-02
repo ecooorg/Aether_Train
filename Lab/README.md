@@ -47,3 +47,8 @@ python -m island.transfer_trial --source-seeds 1001-1008 --target-seeds 2001-201
 ```
 
 The runner first measures a no-transfer baseline on the target seeds, then trains a shared library on near and far source lives, and finally evaluates transfer on the same target seeds. It retains raw life records, the exported skill library, promoted-skill names and paired late-score deltas. This is a Train-only transfer ablation, not a Train-vs-Aether result; the unchanged paired Aether comparison remains a separate evaluation.
+
+
+### Durable Train island checkpoints
+
+`TrainIsland.save_checkpoint(path, metadata)` and `load_checkpoint(path)` preserve the core Train checkpoint plus adapter-specific state: transition-inducer samples, discovered map/noise state, inventory and pending work, action history, exploration RNG streams, movement-cost estimates, and the optional shared transfer library. The envelope is atomic and checksummed. Resume requires constructing the adapter with the same seed; loading validates the envelope and the core checkpoint before replacing live state. The format is research persistence, not encrypted storage.
