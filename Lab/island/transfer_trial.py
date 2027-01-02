@@ -84,10 +84,13 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
             sources.append(far_run.life("learner", seed, days=days, learner="train"))
         # Freeze source evidence before any target life to prevent evaluation leakage.
         run.set_transfer_library(library, rules, read_only=True)
+        frozen_skills, frozen_rules = library.export(), rules.export()
         transferred = [late_run.life("learner", seed, days=days, learner="train")
                        for seed in target_seeds]
         transfer_forgetful = [late_run.life("forgetful", seed, days=days, learner="train")
                               for seed in target_seeds]
+        if library.export() != frozen_skills or rules.export() != frozen_rules:
+            raise RuntimeError("transfer evidence changed during held-out target evaluation")
     finally:
         run.set_transfer_library(None, None)
 
