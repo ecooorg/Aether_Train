@@ -120,7 +120,9 @@ def save_island_checkpoint(agent, path, metadata=None):
     return {"path": str(target), "digest": envelope["digest"],
             "policy_entries": len(agent.core.learner.q),
             "memory_records": len(agent.core.episodic.records()),
-            "inducer_samples": sum(map(len, agent.inducer.samples.values()))}
+            "inducer_samples": sum(map(len, agent.inducer.samples.values())),
+            "transfer_rules": len(agent.transfer_rules.rules)
+            if agent.transfer_rules is not None else 0}
 
 
 def load_island_checkpoint(agent, path):
@@ -233,4 +235,6 @@ def load_island_checkpoint(agent, path):
             "inducer_samples": sum(map(len, agent.inducer.samples.values())),
             "transfer_skills": len(agent.transfer_skills.skills)
             if agent.transfer_skills is not None else 0,
+            "transfer_rules": len(agent.transfer_rules.rules)
+            if agent.transfer_rules is not None else 0,
             "metadata": body.get("metadata", {})}
