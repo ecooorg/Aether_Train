@@ -41,7 +41,7 @@ class StrategicPlanner:
         if goal_fn(initial_state):
             return {"actions": [], "score": 0.0, "confidence": 1.0,
                     "risk": 0.0, "cost": 0.0, "goal_reached": True,
-                    "depth": 0, "expansions": 0}
+                    "depth": 0, "states": [initial_state], "expansions": 0}
         frontier = [initial]
         best_partial = initial
         best_goal = None
