@@ -219,3 +219,22 @@ def test_safe_experiments_require_both_arms_to_be_legal_and_low_risk():
     report = agent.experiments.summary(experiment.id)
     assert report["ready"]
     assert report["difference"] == 1.0
+
+
+def test_risk_bounded_beam_planner_finds_multi_step_safe_route():
+    agent = TrainAgent(seed=101)
+    graph = {
+        ("start", "risky"): {"next_state": "goal", "reward": 5.0, "risk": 0.8},
+        ("start", "safe"): {"next_state": "middle", "reward": 0.2, "risk": 0.05, "cost": 0.1},
+        ("middle", "finish"): {"next_state": "goal", "reward": 2.0, "risk": 0.05, "cost": 0.1},
+    }
+    actions = {"start": ("risky", "safe"), "middle": ("finish",), "goal": ()}
+    plan = agent.plan(
+        "start", lambda state: actions[state],
+        lambda state, action: graph.get((state, action)),
+        lambda state: state == "goal",
+        horizon=4, beam_width=8, max_risk=0.2)
+    assert plan["goal_reached"]
+    assert plan["actions"] == ["safe", "finish"]
+    assert plan["risk"] <= 0.2
+    assert plan["depth"] == 2
