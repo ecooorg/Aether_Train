@@ -104,8 +104,9 @@ class LineageStore:
                 current_stats = current.evidence_stats.setdefault(source, [0, 0])
                 current_stats[0] += stats[0]
                 current_stats[1] += stats[1]
-            if (current.scope != "global" or skill.scope != "global"
-                    or current.domain != skill.domain):
+            if current.scope != "global" or skill.scope != "global":
+                current.scope = "local"
+            if current.domain != skill.domain:
                 current.scope, current.domain = "local", None
         if episodic is not None:
             existing = {r.payload.get("id") for r in episodic.records()}
@@ -156,7 +157,9 @@ class LineageStore:
                             current_stats = current.evidence_stats.setdefault(source, [0, 0])
                             current_stats[0] += stats[0]
                             current_stats[1] += stats[1]
-                        if current.scope != "global" or skill.scope != "global" or current.domain != skill.domain:
+                        if current.scope != "global" or skill.scope != "global":
+                            current.scope = "local"
+                        if current.domain != skill.domain:
                             current.scope, current.domain = "local", None
                 else:
                     conflicts.append(skill.name)
