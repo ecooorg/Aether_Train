@@ -130,7 +130,8 @@ def load_agent_checkpoint(agent, path):
         Skill(row["name"], _tuplify(row["preconditions"]), row["action"],
               _tuplify(row["effects"]), int(row.get("attempts", 0)),
               int(row.get("successes", 0)), list(row.get("provenance", [])),
-              row.get("scope", "local"), row.get("domain"))
+              row.get("scope", "local"), row.get("domain"),
+              list(row.get("evidence_domains", [])))
         for row in skill_rows
     ]
     parsed_hypotheses = [Hypothesis(**row) for row in body.get("hypotheses", [])]
