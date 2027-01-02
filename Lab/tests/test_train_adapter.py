@@ -186,20 +186,28 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
     assert skill.scope == "local"
     assert len(skill.evidence_domains) == 1
 
-    second = TrainIsland(42, transfer_skills=library)
+    second = TrainIsland(42, transfer_skills=library, transfer_domain="near")
     for step in range(1, 6):
         second._record_transfer_evidence(action, 1.0, senses | {"step": step})
     skill = next(iter(library.skills.values()))
-    assert skill.scope == "global"
+    assert skill.scope == "local"  # another seed in the same world is not cross-world evidence
     assert skill.attempts == 10
+    assert len(skill.evidence_domains) == 1
+
+    third = TrainIsland(43, transfer_skills=library, transfer_domain="far")
+    for step in range(1, 6):
+        third._record_transfer_evidence(action, 1.0, senses | {"step": step})
+    skill = next(iter(library.skills.values()))
+    assert skill.scope == "global"
+    assert skill.attempts == 15
     assert len(skill.evidence_domains) == 2
 
-    target = TrainIsland(43, transfer_skills=library)
+    target = TrainIsland(44, transfer_skills=library, transfer_domain="late")
     assert target.act(senses) == action
 
     # A context mismatch must not force the transferred action.
     mismatched = senses | {"night": not senses["night"]}
-    mismatch_target = TrainIsland(44, transfer_skills=library)
+    mismatch_target = TrainIsland(45, transfer_skills=library, transfer_domain="late")
     candidates = mismatch_target._candidates(mismatched)
     alternatives = [candidate for candidate in candidates if candidate != action]
     if action in candidates and alternatives:
