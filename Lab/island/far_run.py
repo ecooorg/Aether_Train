@@ -106,6 +106,8 @@ def make(arm: str, seed: int, island: FarIsland, learner: str):
         from . import run as base_run
         if base_run.TRANSFER_SKILLS is not None:
             options["transfer_skills"] = base_run.TRANSFER_SKILLS
+        if base_run.TRANSFER_RULES is not None:
+            options["transfer_rules"] = base_run.TRANSFER_RULES
     return factory(own, **options)
 
 
