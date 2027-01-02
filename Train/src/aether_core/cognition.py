@@ -97,3 +97,8 @@ class StrategicPlanner:
                 "confidence": chosen[3], "risk": chosen[4], "cost": chosen[5],
                 "goal_reached": best_goal is not None, "depth": len(chosen[1]),
                 "states": chosen[6], "expansions": expansions}
+
+
+def _state_key(value):
+    """Stable hashable representation for planner state de-duplication."""
+    return canonical(value)

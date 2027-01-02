@@ -149,7 +149,7 @@ class TrainAgent:
         self.outcomes.record(state,action,success)
         self.causal.record_intervention(action,success,group=family)
         self.curriculum.record(family,reward)
-        self.skills.record(family+":"+str(state),{"state":state},action,{"reward":reward},
+        self.skills.record(family+":"+str(state)+":"+repr(action)+":"+repr(reward),{"state":state},action,{"reward":reward},
                            success,obs.id,evidence_domain=evidence_domain)
         hypothesis=self.hypotheses.propose(
             f"action {action!r} receives positive reward in task family {family!r}")

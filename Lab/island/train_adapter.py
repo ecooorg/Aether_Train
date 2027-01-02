@@ -676,8 +676,10 @@ class TrainIsland:
                     self.aim = None
 
             if not actions and len(occupied) < w.SLOTS:
+                visible = [row for row in self._visible_items(senses)
+                           if self.seen.get(row[1]) and self.seen[row[1]][0] == "thing"]
                 ranked = sorted(
-                    self._visible_items(senses),
+                    visible,
                     key=lambda row: self._interest(self.seen[row[1]][1], bag)
                     - .08 * row[0], reverse=True)
                 for _distance, cell in ranked[:5]:

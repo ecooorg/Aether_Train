@@ -1,5 +1,6 @@
 """Confidence calibration and randomized, preregistered experiments."""
 from dataclasses import dataclass, field
+import math
 import random
 from collections import defaultdict
 from .models import new_id

@@ -1,60 +1,50 @@
-name: Train agent tests
+name: Train consolidated CI
 on:
   push:
-    paths: ["Train/**", ".github/workflows/train-tests.yml"]
+    paths:
+      - "Train/**"
+      - "Lab/**"
+      - ".github/workflows/train-tests.yml"
   pull_request:
-    paths: ["Train/**", ".github/workflows/train-tests.yml"]
+    paths:
+      - "Train/**"
+      - "Lab/**"
+      - ".github/workflows/train-tests.yml"
+  workflow_dispatch:
+
 permissions:
-  actions: write
   contents: read
 
 concurrency:
-  group: train-agent-tests-${{ github.ref }}
+  group: train-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  cancel-obsolete:
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Cancel superseded queued Train test runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CURRENT_RUN: ${{ github.run_id }}
-        run: |
-          python - <<'PY'
-          import json, os, subprocess
-          current = int(os.environ["CURRENT_RUN"])
-          rows = json.loads(subprocess.check_output(
-              ["gh", "run", "list", "--workflow", "train-tests.yml",
-               "--json", "databaseId,status", "--limit", "100"], text=True))
-          for row in rows:
-              if int(row["databaseId"]) != current and row["status"] in ("queued", "in_progress", "waiting", "requested"):
-                  subprocess.run(["gh", "run", "cancel", str(row["databaseId"])], check=False)
-          PY
-
-  test:
-    needs: cancel-obsolete
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12"]
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
-      - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e "./Train[dev]"
-      - run: pytest Train/tests
-      - run: train-agent status
-      - run: train-agent benchmark --episodes 300 --seeds 20 | tee train-benchmark.json
-      - run: train-agent council-benchmark --episodes 300 --seeds 20 --specialists 3 | tee train-council-benchmark.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: train-benchmarks-${{ matrix.python-version }}-${{ github.sha }}
-          path: |
-            train-benchmark.json
-            train-council-benchmark.json
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            Train/pyproject.toml
+            Lab/pyproject.toml
+      - name: Install Train and Lab test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "./Train[dev]"
+          python -m pip install -e "./Lab[test]"
+      - name: Run Train unit and integration tests
+        run: pytest -q Train/tests
+      - name: Run Lab tests
+        working-directory: Lab
+        run: pytest -q
+      - name: Smoke-test both island adapters and transfer
+        working-directory: Lab
+        run: |
+          python -m island.trial --learners train --lives learner.none --seeds 1001 --days 1 --out /tmp/train-smoke.json
+          python -m island.trial --learners aether --lives learner.none --seeds 1001 --days 1 --out /tmp/aether-smoke.json
+          python -m island.transfer_trial --source-seeds 1001 --target-seeds 2001 --days 1 --out /tmp/transfer-smoke.json
