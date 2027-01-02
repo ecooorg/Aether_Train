@@ -110,3 +110,44 @@ def test_checkpoint_detects_tampering_before_mutating_agent(tmp_path):
     target=TrainAgent(seed=2)
     with pytest.raises(ValueError): target.load_checkpoint(path)
     assert not target.learner.q
+
+def test_skill_transfer_requires_explicit_global_scope_evidence_and_legal_action():
+    source = SkillLibrary()
+    for index in range(6):
+        source.record("portable", {"resource": "raw"}, "combine",
+                      {"resource": "refined"}, index < 5, f"proof-{index}",
+                      scope="global")
+    for index in range(8):
+        source.record("island-only", {"tile": "bog"}, "dig",
+                      {"tile": "pit"}, True, f"local-{index}")
+    target = SkillLibrary()
+    result = target.import_transferable(source, domain="new-island",
+                                        legal_actions={"combine", "rest"},
+                                        min_attempts=5, min_success=.8)
+    assert result == {"imported": ["portable"], "skipped_conflicts": []}
+    assert target.skills["portable"].success_rate == pytest.approx(5 / 6)
+    assert "island-only" not in target.skills
+
+
+def test_skill_transfer_refuses_incompatible_collision():
+    source, target = SkillLibrary(), SkillLibrary()
+    for index in range(5):
+        source.record("portable", {"resource": "raw"}, "combine",
+                      {"resource": "refined"}, True, f"proof-{index}", scope="global")
+    target.record("portable", {"resource": "ore"}, "smelt",
+                  {"resource": "metal"}, True, "target-proof", scope="global")
+    result = target.import_transferable(source, legal_actions={"combine"})
+    assert result["skipped_conflicts"] == ["portable"]
+    assert target.skills["portable"].action == "smelt"
+
+
+def test_checkpoint_preserves_skill_transfer_metadata(tmp_path):
+    source = TrainAgent(seed=7)
+    source.skills.record("portable", {"resource": "raw"}, "combine",
+                         {"resource": "refined"}, True, "proof", scope="global")
+    path = tmp_path / "transfer.json"
+    source.save_checkpoint(path)
+    restored = TrainAgent(seed=8)
+    restored.load_checkpoint(path)
+    skill = restored.skills.skills["portable"]
+    assert skill.scope == "global" and skill.domain is None
