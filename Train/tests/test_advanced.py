@@ -118,9 +118,11 @@ def test_lineage_merge_keeps_only_consistently_global_skill_scope(tmp_path):
         agent.skills.record("mixed-scope", {"a": 1}, "move", {"b": 2},
                              True, evidence + "-mixed",
                              evidence_domain="world-left" if evidence == "left" else "world-right")
-    agent.skills.promote("shared-global", min_attempts=1, min_success=1.0)
-    if evidence == "left":
-        agent.skills.promote("mixed-scope", min_attempts=1, min_success=1.0)
+        assert agent.skills.promote("shared-global", min_attempts=1,
+                                    min_success=1.0)["promoted"]
+        if evidence == "left":
+            assert agent.skills.promote("mixed-scope", min_attempts=1,
+                                        min_success=1.0)["promoted"]
     p1, p2 = tmp_path / "left.json", tmp_path / "right.json"
     LineageStore(p1).save(1, None, left.learner, left.skills, {})
     LineageStore(p2).save(1, None, right.learner, right.skills, {})
