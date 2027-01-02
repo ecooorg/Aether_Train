@@ -669,10 +669,17 @@ class TrainIsland:
             self.inducer = TransitionInducer()
             self.visited.clear()
             self.blocked.clear()
+            self.blocked_at.clear()
             self.seen.clear()
             self.cell_history.clear()
             self.noise_cells.clear()
+            self.flicker.clear()
             self.pending.clear()
+            self.food.clear()
+            self.eaten = None
+            self.aim = None
+            self.slips = [0] * w.SLOTS
+            self.moves = 0
             self.acts = tuple(VERBS)
             self.previous_state = None
             self.last_action = None
@@ -689,7 +696,7 @@ class TrainIsland:
                                        "bag": [None if x is None else list(x) for x in senses["bag"]],
                                        "offers": list(senses.get("offers", ())) }))
         actions = self._candidates(senses)
-        # Survival and gathering have deterministic priority; Train's policy chooses among genuinely novel experiments.
+        survival_action = self._survival_action(senses, actions)
         inherited = []
         if self.transfer_skills is not None:
             inherited = [skill for skill in self.transfer_skills.transferable(
@@ -700,8 +707,11 @@ class TrainIsland:
                              for key, value in skill.preconditions.items()))]
         probe = (self.core.choose_experimental_action(
                     experiment_id, state, actions, safe_actions, max_experiment_risk)
-                 if experiment_id is not None else None)
-        if probe is not None:
+                 if experiment_id is not None and survival_action is None else None)
+        if survival_action is not None:
+            chosen = survival_action
+            self._pending_experiment = None
+        elif probe is not None:
             chosen = probe["action"]
             self._pending_experiment = (experiment_id, probe["assignment"]["index"])
         else:
