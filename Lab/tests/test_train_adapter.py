@@ -400,3 +400,29 @@ def test_island_safe_probe_requires_explicit_risk_and_resumes_pending_assignment
     hypothesis = restored.core.hypotheses._items[experiment.hypothesis_id]
     assert hypothesis.support + hypothesis.contradiction == 1
     assert restored._pending_experiment is not None
+
+
+def test_strong_local_q_preference_can_veto_a_transferred_skill():
+    from aether_core.skills import SkillLibrary
+
+    senses = run.w.Island(121).senses() | {
+        "bag": [Thing(0, 0, 0), None, None, None, None],
+        "water": True,
+        "heat": True,
+    }
+    library = SkillLibrary()
+    action = ("wet", 0)
+    features = TrainIsland._transfer_features(senses, action)
+    for domain in ("Island", "FarIsland"):
+        for index in range(5):
+            library.record("portable-wet", features, action,
+                           {"utility": "positive-reward"}, True,
+                           f"{domain}-{index}", evidence_domain=domain)
+    assert library.promote("portable-wet", min_attempts=10, min_success=.9)
+
+    target = TrainIsland(121, transfer_skills=library, transfer_domain="LateIsland")
+    state = target._flat_state(senses)
+    state_key = target.core.learner.key(state)
+    target.core.learner.q[(state_key, ("heat", 0))] = 10.0
+    target.core.learner.q[(state_key, action)] = 0.0
+    assert target.act(senses) == ("heat", 0)
