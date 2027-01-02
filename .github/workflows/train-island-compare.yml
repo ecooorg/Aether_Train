@@ -148,6 +148,41 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  transfer:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - working-directory: Lab
+        run: python -m pip install -e ../Train
+      - name: Train on near and far source worlds, then evaluate frozen transfer on fixed late judge seeds
+        working-directory: Lab
+        run: |
+          set -euo pipefail
+          python=$(command -v python)
+          alone() { sudo unshare --net -- sudo -u "$USER" env -i PATH=/usr/bin:/bin HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH="$GITHUB_WORKSPACE/Lab:$GITHUB_WORKSPACE/Train/src" "$@"; }
+          alone "$python" -c "print('sandbox-ready')"
+          if alone "$python" -c "import socket; socket.create_connection(('1.1.1.1', 443), 5)" 2>/dev/null; then
+            echo "::error::the transfer experiment has network access"; exit 1
+          fi
+          if alone env | grep -iE 'token|secret|github|actions'; then
+            echo "::error::the transfer experiment can see the job environment"; exit 1
+          fi
+          alone "$python" -m island.transfer_trial --source-seeds 200001-200008 --target-seeds 6001-6016 --days 7 --out transfer-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: train-cross-world-transfer-${{ github.sha }}
+          path: Lab/transfer-report.json
+          if-no-files-found: error
+          retention-days: 90
+
   judge:
     needs: [prepare, live]
     if: ${{ needs.prepare.result == 'success' && needs.live.result == 'success' }}
