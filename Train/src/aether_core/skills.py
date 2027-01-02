@@ -120,6 +120,9 @@ class SkillLibrary:
                 if existing != signature:
                     skipped.append(incoming.name)
                     continue
+                if set(current.provenance).intersection(incoming.provenance):
+                    skipped.append(incoming.name)
+                    continue
                 current.attempts += incoming.attempts
                 current.successes += incoming.successes
                 current.provenance = list(dict.fromkeys(current.provenance + incoming.provenance))
