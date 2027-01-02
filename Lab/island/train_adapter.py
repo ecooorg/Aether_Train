@@ -318,9 +318,17 @@ class TrainIsland:
         state = self._flat_state(senses)
         if self._pending_experiment is not None:
             experiment_id, assignment_index = self._pending_experiment
-            assignment = self.core.experiments.items[experiment_id].assignments[assignment_index]
-            self.core.record_experimental_outcome(
-                experiment_id, assignment, {"success": reward > 0, "reward": reward})
+            experiment = self.core.experiments.items[experiment_id]
+            assignment = experiment.assignments[assignment_index]
+            outcome = {"success": reward > 0, "reward": reward}
+            self.core.record_experimental_outcome(experiment_id, assignment, outcome)
+            observation = Observation(
+                "island", "experiment_outcome",
+                {"experiment_id": experiment_id, "arm": assignment["arm"],
+                 "success": outcome["success"], "reward": reward})
+            self.core.observe(observation)
+            self.core.hypotheses.assess(experiment.hypothesis_id, observation,
+                                        outcome["success"])
             self._pending_experiment = None
         if self.previous_state is not None:
             next_actions = self._candidates(senses)
