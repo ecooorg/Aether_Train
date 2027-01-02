@@ -92,8 +92,9 @@ class LineageStore:
                     skill.preconditions, skill.action, skill.effects):
                 # A parent's conflicting definition must never overwrite local knowledge.
                 continue
-            if set(current.provenance).intersection(skill.provenance):
-                # Shared evidence is not independent replication.
+            if (not current.provenance or not skill.provenance
+                    or set(current.provenance).intersection(skill.provenance)):
+                # Missing or shared evidence cannot establish independent replication.
                 continue
             current.attempts += skill.attempts
             current.successes += skill.successes
