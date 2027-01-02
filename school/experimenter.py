@@ -1,7 +1,8 @@
 """The experimenter: which experiment would teach the most about this world, as it is now? Needs torch and Aether_Lab.
 
-    PYTHONPATH=<Aether_Lab>:. python -m school.experimenter --reader <Aether_Lab>/island/reader.npz --minutes 110 --out head.pt
-    PYTHONPATH=<Aether_Lab>:. python -m school.experimenter --reader ... --exam head.pt --worlds 128
+    export PYTHONPATH=<Aether_Lab>:.
+    python -m school.experimenter --reader <Aether_Lab>/island/reader.npz --minutes 110 --out head.pt
+    python -m school.experimenter --reader <Aether_Lab>/island/reader.npz --exam head.pt --worlds 128 --seed 73
 
 A lesson: a made-up world with a memory of acts, some of them from before a law changed. A few acts lie at hand. Each is
 made in thought, the reader (`island/reader_model.py` of the Lab) reads the memory with its outcome, and what its
@@ -302,13 +303,13 @@ def main() -> None:
             optimiser.step()
         step += 1
         chosen = worth.gather(1, said.argmax(1, keepdim=True)).mean()
-        kept.append([float(loss), float(chosen), float(worth.mean()), float(worth.amax(1).mean()),
+        kept.append([float(loss.detach()), float(chosen), float(worth.mean()), float(worth.amax(1).mean()),
                      float(simple)])
         if step % args.every == 0:
             a = torch.tensor(kept).mean(0).tolist()
             kept = []
-            print(f"# step {step} at {done:.3f}: loss {a[0]:.3f}; worth of its choice {a[1]:.3f}, by chance {a[2]:.3f}, "
-                  f"of the least sure {a[4]:.3f}, of the best {a[3]:.3f}", flush=True)
+            print(f"# step {step} at {done:.3f}: loss {a[0]:.3f}; worth of its choice {a[1]:.3f}, by chance "
+                  f"{a[2]:.3f}, of the least sure {a[4]:.3f}, of the best {a[3]:.3f}", flush=True)
             torch.save({"whole": args.whole, "state": net.learned(), "step": step}, args.out)
     torch.save({"whole": args.whole, "state": net.learned(), "step": step}, args.out)
     print(f"# done: {step} steps, {(time.monotonic() - start) / 60:.0f} minutes", flush=True)
