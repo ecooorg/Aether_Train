@@ -25,17 +25,23 @@ class SkillLibrary:
         self.skills = {}
 
     def record(self, name, state, action, effects, success, evidence_id,
-               scope="local", domain=None):
-        if scope not in ("local", "global"):
-            raise ValueError("skill scope must be 'local' or 'global'")
+               scope=None, domain=None):
         skill = self.skills.get(name)
         if skill is None:
+            scope = "local" if scope is None else scope
+            if scope not in ("local", "global"):
+                raise ValueError("skill scope must be local or global")
             skill = Skill(name, dict(state), action, dict(effects),
                           scope=scope, domain=domain)
             self.skills[name] = skill
-        elif (skill.preconditions, skill.action, skill.effects, skill.scope, skill.domain) != (
-                dict(state), action, dict(effects), scope, domain):
-            raise ValueError("conflicting definition for an existing skill")
+        else:
+            effective_scope = skill.scope if scope is None else scope
+            effective_domain = skill.domain if domain is None else domain
+            if effective_scope not in ("local", "global"):
+                raise ValueError("skill scope must be local or global")
+            if (skill.preconditions, skill.action, skill.effects, skill.scope, skill.domain) != (
+                    dict(state), action, dict(effects), effective_scope, effective_domain):
+                raise ValueError("conflicting definition for an existing skill")
         skill.attempts += 1
         skill.successes += int(bool(success))
         if evidence_id not in skill.provenance:
