@@ -12,6 +12,7 @@ class Skill:
     provenance: list[str] = field(default_factory=list)
     scope: str = "local"
     domain: str | None = None
+    evidence_domains: list[str] = field(default_factory=list)
 
     @property
     def success_rate(self):
@@ -19,13 +20,13 @@ class Skill:
 
 
 class SkillLibrary:
-    """Evidence-backed skills; transfer is opt-in and never copies a raw policy."""
+    """Evidence-backed skills; promotion requires replication across source domains."""
 
     def __init__(self):
         self.skills = {}
 
     def record(self, name, state, action, effects, success, evidence_id,
-               scope=None, domain=None):
+               scope=None, domain=None, evidence_domain=None):
         skill = self.skills.get(name)
         if skill is None:
             scope = "local" if scope is None else scope
@@ -46,6 +47,10 @@ class SkillLibrary:
         skill.successes += int(bool(success))
         if evidence_id not in skill.provenance:
             skill.provenance.append(evidence_id)
+        if evidence_domain is not None:
+            domain_key = str(evidence_domain)
+            if domain_key not in skill.evidence_domains:
+                skill.evidence_domains.append(domain_key)
         return skill
 
     def retrieve(self, state):
@@ -53,25 +58,30 @@ class SkillLibrary:
                  if all(state.get(key) == value for key, value in skill.preconditions.items())]
         return sorted(found, key=lambda skill: (skill.success_rate, skill.attempts), reverse=True)
 
-    def promote(self, name, min_attempts=10, min_success=0.9, domain=None):
-        """Explicitly mark a repeatedly successful skill as portable after an evidence gate."""
+    def promote(self, name, min_attempts=10, min_success=0.9, domain=None, min_domains=2):
+        """Mark a skill portable only after repeated success replicated across source domains."""
         skill = self.skills[name]
-        if min_attempts < 1 or not 0 <= min_success <= 1:
+        if min_attempts < 1 or min_domains < 2 or not 0 <= min_success <= 1:
             raise ValueError("invalid promotion evidence threshold")
-        if skill.attempts < min_attempts or skill.success_rate < min_success:
+        if (skill.attempts < min_attempts or skill.success_rate < min_success
+                or len(set(skill.evidence_domains)) < min_domains):
             return {"promoted": False, "attempts": skill.attempts,
-                    "success_rate": skill.success_rate, "required_attempts": min_attempts,
-                    "required_success_rate": min_success}
+                    "success_rate": skill.success_rate, "source_domains": len(set(skill.evidence_domains)),
+                    "required_attempts": min_attempts, "required_success_rate": min_success,
+                    "required_domains": min_domains}
         skill.scope, skill.domain = "global", domain
-        return {"promoted": True, "name": skill.name, "domain": domain}
+        return {"promoted": True, "name": skill.name, "domain": domain,
+                "source_domains": len(set(skill.evidence_domains))}
 
-    def transferable(self, domain=None, legal_actions=None, min_attempts=5, min_success=0.8):
-        """Return only explicitly global, sufficiently evidenced skills usable in target domain."""
-        if min_attempts < 1 or not 0 <= min_success <= 1:
+    def transferable(self, domain=None, legal_actions=None, min_attempts=5, min_success=0.8,
+                     min_domains=2):
+        """Return only global skills replicated across domains and legal in the target environment."""
+        if min_attempts < 1 or min_domains < 2 or not 0 <= min_success <= 1:
             raise ValueError("invalid transfer evidence threshold")
         legal = None if legal_actions is None else set(legal_actions)
         found = [skill for skill in self.skills.values()
                  if skill.scope == "global"
+                 and len(set(skill.evidence_domains)) >= min_domains
                  and (skill.domain is None or skill.domain == domain)
                  and skill.attempts >= min_attempts
                  and skill.success_rate >= min_success
@@ -80,10 +90,10 @@ class SkillLibrary:
                       reverse=True)
 
     def import_transferable(self, source, domain=None, legal_actions=None,
-                            min_attempts=5, min_success=0.8):
+                            min_attempts=5, min_success=0.8, min_domains=2):
         """Copy validated portable skills; incompatible local definitions are reported, not overwritten."""
         imported, skipped = [], []
-        for incoming in source.transferable(domain, legal_actions, min_attempts, min_success):
+        for incoming in source.transferable(domain, legal_actions, min_attempts, min_success, min_domains):
             current = self.skills.get(incoming.name)
             signature = (incoming.preconditions, incoming.action, incoming.effects,
                          incoming.scope, incoming.domain)
@@ -96,11 +106,14 @@ class SkillLibrary:
                 current.attempts += incoming.attempts
                 current.successes += incoming.successes
                 current.provenance = list(dict.fromkeys(current.provenance + incoming.provenance))
+                current.evidence_domains = list(dict.fromkeys(
+                    current.evidence_domains + incoming.evidence_domains))
             else:
                 self.skills[incoming.name] = Skill(
                     incoming.name, dict(incoming.preconditions), incoming.action,
                     dict(incoming.effects), incoming.attempts, incoming.successes,
-                    list(incoming.provenance), incoming.scope, incoming.domain)
+                    list(incoming.provenance), incoming.scope, incoming.domain,
+                    list(incoming.evidence_domains))
             imported.append(incoming.name)
         return {"imported": imported, "skipped_conflicts": skipped}
 
@@ -109,4 +122,5 @@ class SkillLibrary:
                  "action": skill.action, "effects": skill.effects,
                  "attempts": skill.attempts, "successes": skill.successes,
                  "provenance": skill.provenance, "scope": skill.scope,
-                 "domain": skill.domain} for skill in self.skills.values()]
+                 "domain": skill.domain, "evidence_domains": skill.evidence_domains}
+                for skill in self.skills.values()]
