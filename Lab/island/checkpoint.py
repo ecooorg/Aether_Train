@@ -68,6 +68,7 @@ def _adapter_state(agent):
         "goals": agent.goals,
         "rote": agent.rote,
         "transfer_domain": agent.transfer_domain,
+        "transfer_read_only": agent.transfer_read_only,
         "changed": agent.changed,
         "visited": agent.visited,
         "blocked": agent.blocked,
@@ -141,7 +142,7 @@ def load_island_checkpoint(agent, path):
         raise ValueError("Island checkpoint seed or adapter state mismatch")
     required = {
         "rng_state", "exam_rng_state", "acts", "memory", "noise_guard", "goals",
-        "rote", "transfer_domain", "changed", "visited", "blocked", "seen",
+        "rote", "transfer_domain", "transfer_read_only", "changed", "visited", "blocked", "seen",
         "cell_history", "noise_cells", "pending", "last_action", "before",
         "previous_state", "day", "move_costs", "baseline_cost",
         "last_action_step", "last_forecast", "update_number", "inducer_samples",
@@ -212,6 +213,7 @@ def load_island_checkpoint(agent, path):
     agent.goals = state.pop("goals")
     agent.rote = bool(state.pop("rote"))
     agent.transfer_domain = str(state.pop("transfer_domain"))
+    agent.transfer_read_only = bool(state.pop("transfer_read_only"))
     agent.changed = bool(state.pop("changed"))
     agent.visited = set(state.pop("visited"))
     agent.blocked = set(state.pop("blocked"))
