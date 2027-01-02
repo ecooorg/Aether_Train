@@ -1,26 +1,94 @@
-from dataclasses import dataclass,field
+from dataclasses import dataclass, field
+
 
 @dataclass
 class Skill:
-    name:str
-    preconditions:dict
-    action:str
-    effects:dict
-    attempts:int=0
-    successes:int=0
-    provenance:list[str]=field(default_factory=list)
+    name: str
+    preconditions: dict
+    action: str
+    effects: dict
+    attempts: int = 0
+    successes: int = 0
+    provenance: list[str] = field(default_factory=list)
+    scope: str = "local"
+    domain: str | None = None
+
     @property
-    def success_rate(self): return self.successes/self.attempts if self.attempts else 0.
+    def success_rate(self):
+        return self.successes / self.attempts if self.attempts else 0.0
+
 
 class SkillLibrary:
-    def __init__(self): self.skills={}
-    def record(self,name,state,action,effects,success,evidence_id):
-        s=self.skills.get(name)
-        if s is None: s=Skill(name,dict(state),action,dict(effects)); self.skills[name]=s
-        s.attempts+=1; s.successes+=int(bool(success)); s.provenance.append(evidence_id); return s
-    def retrieve(self,state):
-        found=[s for s in self.skills.values() if all(state.get(k)==v for k,v in s.preconditions.items())]
-        return sorted(found,key=lambda s:(s.success_rate,s.attempts),reverse=True)
+    """Evidence-backed skills; transfer is opt-in and never copies a raw policy."""
+
+    def __init__(self):
+        self.skills = {}
+
+    def record(self, name, state, action, effects, success, evidence_id,
+               scope="local", domain=None):
+        if scope not in ("local", "global"):
+            raise ValueError("skill scope must be 'local' or 'global'")
+        skill = self.skills.get(name)
+        if skill is None:
+            skill = Skill(name, dict(state), action, dict(effects),
+                          scope=scope, domain=domain)
+            self.skills[name] = skill
+        elif (skill.preconditions, skill.action, skill.effects, skill.scope, skill.domain) != (
+                dict(state), action, dict(effects), scope, domain):
+            raise ValueError("conflicting definition for an existing skill")
+        skill.attempts += 1
+        skill.successes += int(bool(success))
+        if evidence_id not in skill.provenance:
+            skill.provenance.append(evidence_id)
+        return skill
+
+    def retrieve(self, state):
+        found = [skill for skill in self.skills.values()
+                 if all(state.get(key) == value for key, value in skill.preconditions.items())]
+        return sorted(found, key=lambda skill: (skill.success_rate, skill.attempts), reverse=True)
+
+    def transferable(self, domain=None, legal_actions=None, min_attempts=5, min_success=0.8):
+        """Return only explicitly global, sufficiently evidenced skills usable in target domain."""
+        if min_attempts < 1 or not 0 <= min_success <= 1:
+            raise ValueError("invalid transfer evidence threshold")
+        legal = None if legal_actions is None else set(legal_actions)
+        found = [skill for skill in self.skills.values()
+                 if skill.scope == "global"
+                 and (skill.domain is None or skill.domain == domain)
+                 and skill.attempts >= min_attempts
+                 and skill.success_rate >= min_success
+                 and (legal is None or skill.action in legal)]
+        return sorted(found, key=lambda skill: (skill.success_rate, skill.attempts, skill.name),
+                      reverse=True)
+
+    def import_transferable(self, source, domain=None, legal_actions=None,
+                            min_attempts=5, min_success=0.8):
+        """Copy validated portable skills; incompatible local definitions are reported, not overwritten."""
+        imported, skipped = [], []
+        for incoming in source.transferable(domain, legal_actions, min_attempts, min_success):
+            current = self.skills.get(incoming.name)
+            signature = (incoming.preconditions, incoming.action, incoming.effects,
+                         incoming.scope, incoming.domain)
+            if current is not None:
+                existing = (current.preconditions, current.action, current.effects,
+                            current.scope, current.domain)
+                if existing != signature:
+                    skipped.append(incoming.name)
+                    continue
+                current.attempts += incoming.attempts
+                current.successes += incoming.successes
+                current.provenance = list(dict.fromkeys(current.provenance + incoming.provenance))
+            else:
+                self.skills[incoming.name] = Skill(
+                    incoming.name, dict(incoming.preconditions), incoming.action,
+                    dict(incoming.effects), incoming.attempts, incoming.successes,
+                    list(incoming.provenance), incoming.scope, incoming.domain)
+            imported.append(incoming.name)
+        return {"imported": imported, "skipped_conflicts": skipped}
+
     def export(self):
-        return [{"name":s.name,"preconditions":s.preconditions,"action":s.action,"effects":s.effects,
-                 "attempts":s.attempts,"successes":s.successes,"provenance":s.provenance} for s in self.skills.values()]
+        return [{"name": skill.name, "preconditions": skill.preconditions,
+                 "action": skill.action, "effects": skill.effects,
+                 "attempts": skill.attempts, "successes": skill.successes,
+                 "provenance": skill.provenance, "scope": skill.scope,
+                 "domain": skill.domain} for skill in self.skills.values()]
