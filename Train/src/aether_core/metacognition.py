@@ -107,13 +107,11 @@ class ExperimentEngine:
         Missing or non-mapping safety declarations fail closed. If either arm is missing
         or too risky, no assignment is made.
         """
-        if not 0 <= max_risk <= 1:
-            raise ValueError("max_risk must be in [0, 1]")
-        e = self.items[eid]
-        if (not isinstance(safe_actions, dict) or legal_actions is None
-                or isinstance(max_risk, bool)
-                or not isinstance(max_risk, (int, float))
+        if (isinstance(max_risk, bool) or not isinstance(max_risk, (int, float))
                 or not math.isfinite(max_risk) or not 0 <= max_risk <= 1):
+            return None
+        e = self.items[eid]
+        if not isinstance(safe_actions, dict) or legal_actions is None:
             return None
         legal = set(legal_actions)
         risks = safe_actions
