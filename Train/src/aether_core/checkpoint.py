@@ -98,7 +98,21 @@ def load_agent_checkpoint(agent, path):
     if (not isinstance(body, dict)
             or envelope.get("digest") != sha256(canonical(body).encode()).hexdigest()):
         raise ValueError("Agent checkpoint integrity check failed")
-    if body.get("schema_version") != SCHEMA_VERSION:
+    version = body.get("schema_version")
+    if version == 1:
+        # Schema 1 stored the core policy/memory state but not the newer reasoning fields.
+        body = dict(body)
+        body["schema_version"] = SCHEMA_VERSION
+        body.setdefault("world", [])
+        body.setdefault("beliefs", {"prior": 1.0, "counts": []})
+        body.setdefault("hypotheses", [])
+        body.setdefault("semantic", {"sources": [], "evidence_ids": []})
+        body.setdefault("self_model", [])
+        body["experiments"] = [
+            dict(row, assignments=row.get("assignments", []))
+            for row in body.get("experiments", [])
+        ]
+    elif version != SCHEMA_VERSION:
         raise ValueError("Unsupported agent checkpoint schema")
 
     learner = body.get("learner", {})
