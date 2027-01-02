@@ -103,6 +103,9 @@ def make(arm: str, seed: int, island: FarIsland, learner: str):
                "goals": goals, "rote": arm == "rote"}
     if learner == "train":
         options["transfer_domain"] = type(island).__name__
+        from . import run as base_run
+        if base_run.TRANSFER_SKILLS is not None:
+            options["transfer_skills"] = base_run.TRANSFER_SKILLS
     return factory(own, **options)
 
 
