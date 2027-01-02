@@ -56,12 +56,12 @@ def check_fresh(lives_root: Path | None, near_range: str, docs_root: Path | None
             # Bare decimal substrings in maps, coordinates and prose are not seed evidence.
             for seed in proposed:
                 explicit = re.search(
-                    rf"\\bseed(?:[_ -]?id)?\\s*[:=#]\\s*{seed}\\b",
+                    rf"\bseed(?:[_ -]?id)?\s*[:=#]\s*{seed}\b",
                     content, flags=re.IGNORECASE)
                 if explicit:
                     doc_collisions.append({"seed": seed, "document": str(path)})
             reserved = re.search(
-                rf"\\b(?:reserved|used|assigned)\\s+(?:seed\\s+)?range\\s+"
+                rf"\b(?:reserved|used|assigned)\s+(?:seed\s+)?range\s+"
                 rf"{re.escape(near_range)}\\b",
                 content, flags=re.IGNORECASE)
             if reserved:
