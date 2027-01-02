@@ -559,6 +559,7 @@ def test_train_errand_navigates_to_and_uses_special_places_once_per_item():
         "damage": 0,
         "night": False,
         "bag": [Thing(1, 1, 1), None, None, None, None],
+        "offers": (),
     }
     x, y = senses["at"]
     gate = (1 if x > run.w.SIZE // 2 else run.w.SIZE - 2,
