@@ -165,11 +165,13 @@ def test_checkpoint_restores_reasoning_beliefs_and_rng(tmp_path):
         "Does probing help?", next(iter(source.hypotheses._items)),
         "wait", "probe", "positive reward")
     source.experiments.preregister(experiment.id)
-    source.experiments.record(experiment.id, {"arm": "probe", "reward": 1.0})
+    source.experiments.record_trial(experiment.id, {"weather": "clear"},
+                                    {"positive reward": 1.0})
 
     path = tmp_path / "reasoning.json"
     source.save_checkpoint(path, {"purpose": "resume"})
     expected_next_random = source.learner.rng.random()
+    expected_experiment_random = source.experiments.rng.random()
 
     restored = TrainAgent(seed=999)
     result = restored.load_checkpoint(path)
@@ -180,7 +182,29 @@ def test_checkpoint_restores_reasoning_beliefs_and_rng(tmp_path):
     assert restored.semantic.source_report() == source.semantic.source_report()
     assert restored.self_model.brier_score() == source.self_model.brier_score()
     assert len(restored.experiments.items) == 1
+    restored_experiment = restored.experiments.items[experiment.id]
+    assert len(restored_experiment.assignments) == 1
     assert restored.learner.rng.random() == expected_next_random
+    assert restored.experiments.rng.random() == expected_experiment_random
+
+
+def test_preregistered_experiment_balances_randomized_arms_within_context():
+    from aether_core.metacognition import ExperimentEngine
+
+    engine = ExperimentEngine(seed=12)
+    experiment = engine.design("probe vs wait", "h1", "wait", "probe", "gain")
+    with pytest.raises(ValueError):
+        engine.assign(experiment.id, {"weather": "clear"})
+    engine.preregister(experiment.id)
+    arms = [engine.record_trial(experiment.id, {"weather": "clear"},
+                                {"gain": float(index % 2)})
+            for index in range(10)]
+    assert arms.count("wait") == arms.count("probe") == 5
+    summary = engine.summary(experiment.id)
+    assert summary["ready"] and summary["control_n"] == summary["treatment_n"] == 5
+    assert len(summary["approx_95_interval"]) == 2
+    with pytest.raises(ValueError):
+        engine.preregister(experiment.id)
 
 def test_skill_promotion_is_evidence_gated_and_explicit():
     library = SkillLibrary()
