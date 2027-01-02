@@ -31,6 +31,11 @@ def _late_score(life: dict) -> float:
     return float(life["exams"][day]["late"])
 
 
+def _judge_record(life, learner_name):
+    return life | {"learner": learner_name,
+                   "exams": {str(day): exam for day, exam in life["exams"].items()}}
+
+
 def _paired_stats(deltas):
     if not deltas:
         return {"mean_delta": None, "bootstrap_95_interval": None,
@@ -61,8 +66,13 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
     run.set_transfer_library(None, None)
     baseline = [late_run.life("learner", seed, days=days, learner="train")
                 for seed in target_seeds]
+    baseline_forgetful = [late_run.life("forgetful", seed, days=days, learner="train")
+                          for seed in target_seeds]
     aether = [late_run.life("learner", seed, days=days, learner=run.AETHER_LEARNER)
               for seed in target_seeds]
+    aether_forgetful = [late_run.life("forgetful", seed, days=days,
+                                      learner=run.AETHER_LEARNER)
+                        for seed in target_seeds]
 
     library = SkillLibrary()
     rules = RuleLibrary()
@@ -74,6 +84,8 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
             sources.append(far_run.life("learner", seed, days=days, learner="train"))
         transferred = [late_run.life("learner", seed, days=days, learner="train")
                        for seed in target_seeds]
+        transfer_forgetful = [late_run.life("forgetful", seed, days=days, learner="train")
+                              for seed in target_seeds]
     finally:
         run.set_transfer_library(None, None)
 
@@ -86,6 +98,20 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
                      zip(aether_scores, transferred_scores, strict=True)]
     exported = library.export()
     promoted = [row for row in exported if row.get("scope") == "global"]
+    official_judges = None
+    if days == 7 and target_seeds == list(range(6001, 6017)):
+        from . import late_judge
+        official_judges = {
+            "train_no_transfer": late_judge.marks(
+                [_judge_record(row, "train") for row in baseline]
+                + [_judge_record(row, "train") for row in baseline_forgetful]),
+            "train_transfer": late_judge.marks(
+                [_judge_record(row, "train") for row in transferred]
+                + [_judge_record(row, "train") for row in transfer_forgetful]),
+            "aether": late_judge.marks(
+                [_judge_record(row, run.AETHER_LEARNER) for row in aether]
+                + [_judge_record(row, run.AETHER_LEARNER) for row in aether_forgetful]),
+        }
     return {
         "design": {
             "source_worlds": ["Island", "FarIsland"],
@@ -96,9 +122,13 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
             "judges_changed": False,
         },
         "baseline": baseline,
+        "baseline_forgetful": baseline_forgetful,
         "aether": aether,
+        "aether_forgetful": aether_forgetful,
         "source_training": sources,
         "transfer": transferred,
+        "transfer_forgetful": transfer_forgetful,
+        "official_late_judges": official_judges,
         "transfer_library": exported,
         "transfer_rules": rules.export(),
         "summary": {
