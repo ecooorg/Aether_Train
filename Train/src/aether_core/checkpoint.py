@@ -140,16 +140,24 @@ def load_agent_checkpoint(agent, path):
                               _tuplify(next_state), tuple(_tuplify(next_actions)), bool(done)))
 
     parsed_episodes = [Observation(**row) for row in episodes]
-    parsed_skills = [
-        Skill(row["name"], _tuplify(row["preconditions"]), row["action"],
-              _tuplify(row["effects"]), int(row.get("attempts", 0)),
-              int(row.get("successes", 0)), list(row.get("provenance", [])),
-              row.get("scope", "local"), row.get("domain"),
-              list(row.get("evidence_domains", [])),
-              {str(source): [int(stats[0]), int(stats[1])]
-               for source, stats in row.get("evidence_stats", {}).items()})
-        for row in skill_rows
-    ]
+    parsed_skills = []
+    for row in skill_rows:
+        raw_stats = row.get("evidence_stats", {})
+        if not isinstance(raw_stats, dict):
+            raise ValueError("Invalid checkpoint skill evidence statistics")
+        evidence_stats = {}
+        for source, stats in raw_stats.items():
+            if (not isinstance(stats, list) or len(stats) != 2
+                    or int(stats[0]) < 0 or int(stats[1]) < 0
+                    or int(stats[1]) > int(stats[0])):
+                raise ValueError("Invalid checkpoint skill evidence statistics")
+            evidence_stats[str(source)] = [int(stats[0]), int(stats[1])]
+        parsed_skills.append(Skill(
+            row["name"], _tuplify(row["preconditions"]), row["action"],
+            _tuplify(row["effects"]), int(row.get("attempts", 0)),
+            int(row.get("successes", 0)), list(row.get("provenance", [])),
+            row.get("scope", "local"), row.get("domain"),
+            list(row.get("evidence_domains", [])), evidence_stats))
     parsed_hypotheses = [Hypothesis(**row) for row in body.get("hypotheses", [])]
     parsed_experiments = [Experiment(**row) for row in body.get("experiments", [])]
 
