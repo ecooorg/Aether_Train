@@ -165,3 +165,24 @@ def test_skill_promotion_requires_repeated_success_within_each_world_and_checkpo
     assert skill.scope == "global"
     assert skill.evidence_stats == {"near": [8, 8], "far": [4, 4]}
     assert restored.skills.transferable(min_domain_attempts=3)
+
+
+def test_lineage_merge_demotes_skill_when_parent_evidence_overlaps(tmp_path):
+    left, right = TrainAgent(seed=81), TrainAgent(seed=82)
+    for agent in (left, right):
+        for domain in ("near", "far"):
+            for index in range(3):
+                agent.skills.record("overlap", {"x": 1}, "act", {"y": 2},
+                                    True, f"shared-{domain}-{index}",
+                                    evidence_domain=domain)
+        assert agent.skills.promote("overlap", min_attempts=6,
+                                    min_success=1.0)["promoted"]
+    p1, p2 = tmp_path / "overlap-left.json", tmp_path / "overlap-right.json"
+    LineageStore(p1).save(1, None, left.learner, left.skills, {})
+    LineageStore(p2).save(1, None, right.learner, right.skills, {})
+    merged = TrainAgent(seed=83)
+    LineageStore(tmp_path / "overlap-merged.json").merge(
+        [p1, p2], merged.learner, merged.skills)
+    skill = merged.skills.skills["overlap"]
+    assert skill.scope == "local"
+    assert skill.attempts == 6
