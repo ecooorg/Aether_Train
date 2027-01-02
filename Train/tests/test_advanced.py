@@ -135,3 +135,33 @@ def test_lineage_merge_keeps_only_consistently_global_skill_scope(tmp_path):
     assert merged_agent.skills.skills["shared-global"].scope == "global"
     assert merged_agent.skills.skills["mixed-scope"].scope == "local"
     assert merged_agent.skills.skills["mixed-scope"].domain is None
+
+
+def test_skill_promotion_requires_repeated_success_within_each_world_and_checkpoint_keeps_it(tmp_path):
+    agent = TrainAgent(seed=71)
+    for domain, attempts in (("near", 8), ("far", 2)):
+        for index in range(attempts):
+            agent.skills.record("cross-world", {"context": "same"}, "act",
+                                {"utility": "positive"}, True,
+                                f"{domain}-{index}", evidence_domain=domain)
+    rejected = agent.skills.promote("cross-world", min_attempts=10,
+                                    min_success=.9, min_domains=2,
+                                    min_domain_attempts=3)
+    assert not rejected["promoted"]
+    for index in range(1, 3):
+        agent.skills.record("cross-world", {"context": "same"}, "act",
+                            {"utility": "positive"}, True,
+                            f"far-extra-{index}", evidence_domain="far")
+    accepted = agent.skills.promote("cross-world", min_attempts=10,
+                                    min_success=.9, min_domains=2,
+                                    min_domain_attempts=3)
+    assert accepted["promoted"]
+
+    path = tmp_path / "skills-checkpoint.json"
+    agent.save_checkpoint(path)
+    restored = TrainAgent(seed=72)
+    restored.load_checkpoint(path)
+    skill = restored.skills.skills["cross-world"]
+    assert skill.scope == "global"
+    assert skill.evidence_stats == {"near": [8, 8], "far": [4, 4]}
+    assert restored.skills.transferable(min_domain_attempts=3)
