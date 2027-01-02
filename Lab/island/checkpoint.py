@@ -146,8 +146,7 @@ def load_island_checkpoint(agent, path):
         "rote", "transfer_domain", "changed", "visited", "blocked", "seen",
         "cell_history", "noise_cells", "pending", "last_action", "before",
         "previous_state", "day", "move_costs", "baseline_cost",
-        "last_action_step", "last_forecast", "update_number", "pending_experiment",
-        "inducer_samples",
+        "last_action_step", "last_forecast", "update_number", "inducer_samples",
     }
     if not required.issubset(adapter):
         raise ValueError("Incomplete island adapter checkpoint")
@@ -234,7 +233,7 @@ def load_island_checkpoint(agent, path):
     agent._last_action_step = int(state.pop("last_action_step"))
     agent._last_forecast = state.pop("last_forecast")
     agent._update_number = int(state.pop("update_number"))
-    agent._pending_experiment = state.pop("pending_experiment")
+    agent._pending_experiment = state.pop("pending_experiment", None)
     return {"loaded": True, "policy_entries": len(agent.core.learner.q),
             "memory_records": len(agent.core.episodic.records()),
             "inducer_samples": sum(map(len, agent.inducer.samples.values())),
