@@ -76,7 +76,29 @@ class LineageStore:
         policy, parsed_skills, parsed_episodes = self._validated(self._read())
         learner.import_policy(policy)
         for skill in parsed_skills:
-            skills.skills[skill.name] = skill
+            current = skills.skills.get(skill.name)
+            if current is None:
+                skills.skills[skill.name] = skill
+                continue
+            if (current.preconditions, current.action, current.effects) != (
+                    skill.preconditions, skill.action, skill.effects):
+                # A parent's conflicting definition must never overwrite local knowledge.
+                continue
+            if set(current.provenance).intersection(skill.provenance):
+                # Shared evidence is not independent replication.
+                continue
+            current.attempts += skill.attempts
+            current.successes += skill.successes
+            current.provenance = list(dict.fromkeys(current.provenance + skill.provenance))
+            current.evidence_domains = list(dict.fromkeys(
+                current.evidence_domains + skill.evidence_domains))
+            for source, stats in skill.evidence_stats.items():
+                current_stats = current.evidence_stats.setdefault(source, [0, 0])
+                current_stats[0] += stats[0]
+                current_stats[1] += stats[1]
+            if (current.scope != "global" or skill.scope != "global"
+                    or current.domain != skill.domain):
+                current.scope, current.domain = "local", None
         if episodic is not None:
             existing = {r.payload.get("id") for r in episodic.records()}
             for observation in parsed_episodes:
