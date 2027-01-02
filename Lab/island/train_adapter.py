@@ -565,7 +565,7 @@ class TrainIsland:
                         if move:
                             actions.append(move)
 
-        if senses["strength"] < 45:
+        if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
             actions.append(("rest",))
         if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
             shelter = self._special_target(senses, {"shelter"})
