@@ -76,7 +76,7 @@ class TrainAgent:
 
     def decide(self,actions): return self.planner.choose(actions)
 
-    def learn(self,state,action,reward,next_state=None,next_actions=(),done=False,family="default"):
+    def learn(self,state,action,reward,next_state=None,next_actions=(),done=False,family="default",evidence_domain=None):
         reward=float(reward)
         if not isfinite(reward):
             raise ValueError("reward must be finite")
@@ -90,7 +90,7 @@ class TrainAgent:
         self.causal.record_intervention(action,success,group=family)
         self.curriculum.record(family,reward)
         self.skills.record(family+":"+str(state),{"state":state},action,{"reward":reward},
-                           success,obs.id)
+                           success,obs.id,evidence_domain=evidence_domain)
         hypothesis=self.hypotheses.propose(
             f"action {action!r} receives positive reward in task family {family!r}")
         self.hypotheses.assess(hypothesis.id,obs,success)
