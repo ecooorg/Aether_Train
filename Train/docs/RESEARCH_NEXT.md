@@ -41,3 +41,10 @@ agent.save_checkpoint("runs/agent.json", {"world": "near", "seed": 7})
 restored = TrainAgent(seed=8)
 restored.load_checkpoint("runs/agent.json")
 ```
+
+
+## Randomized experiments (implemented primitive)
+
+`ExperimentEngine` now supports preregistered, balanced random assignment between control and treatment within each recorded context stratum. `record_trial()` stores the assigned arm, context and measured outcome together; `summary()` reports arm means, a treatment-minus-control estimate and an approximate 95% interval. The assignment RNG is seeded from Train's seed and persisted in the agent checkpoint, so a resumed run can continue the assignment stream.
+
+This is an experiment-design primitive, not yet an island-level causal result. The island adapter still needs to nominate genuinely comparable legal actions, define a safety gate, execute the assigned arm, and record delayed outcomes and confounders. The reported interval is a simple independent-samples approximation and should not be interpreted as reliable with tiny samples or clustered/repeated observations.
