@@ -47,7 +47,7 @@ def load_agent_checkpoint(agent,path):
         if not isinstance(row,list) or len(row)!=6: raise ValueError("Invalid replay entry")
         st,ac,reward,nst,na,done=row
         parsed_replay.append((_tuplify(st),_tuplify(ac),float(reward),_tuplify(nst),tuple(_tuplify(na)),bool(done)))
-    parsed_episodes=[Observation(**row) for row in episodes]; parsed_skills=[Skill(**row) for row in skill_rows]
+    parsed_episodes=[Observation(**row) for row in episodes]; parsed_skills=[Skill(row["name"],_tuplify(row["preconditions"]),row["action"],_tuplify(row["effects"]),int(row.get("attempts",0)),int(row.get("successes",0)),list(row.get("provenance",[]))) for row in skill_rows]
     for row in body.get("outcomes",[])+body.get("causal",[]):
         if len(row)!=4 or int(row[2])<0 or not 0<=int(row[3])<=int(row[2]): raise ValueError("Invalid checkpoint statistics")
     agent.learner.alpha=probe.alpha; agent.learner.gamma=probe.gamma; agent.learner.epsilon=probe.epsilon; agent.learner.q=probe.q
