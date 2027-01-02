@@ -174,7 +174,7 @@ class TrainIsland:
 
     def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
                  goals: str = "own", rote: bool = False, transfer_skills=None,
-                 transfer_domain: str = "near", transfer_rules=None):
+                 transfer_domain: str = "near", transfer_rules=None, transfer_read_only: bool = False):
         self.seed = int(seed)
         self.rng = random.Random(f"train-island:{seed}")
         self.exam_rng = random.Random(f"train-island-exam:{seed}")
@@ -182,6 +182,7 @@ class TrainIsland:
         self.transfer_skills = transfer_skills
         self.transfer_domain = str(transfer_domain)
         self.transfer_rules = transfer_rules
+        self.transfer_read_only = bool(transfer_read_only)
         self.inducer = TransitionInducer()
         self.memory = bool(memory)
         self.noise_guard = bool(noise_guard)
@@ -240,7 +241,7 @@ class TrainIsland:
 
     def _record_transfer_evidence(self, action, reward, before):
         """Accumulate evidence only for item transformations, never generic movement or survival actions."""
-        if (self.transfer_skills is None or not isinstance(action, tuple)
+        if (self.transfer_read_only or self.transfer_skills is None or not isinstance(action, tuple)
                 or not action or action[0] not in VERBS):
             return
         features = self._transfer_features(before, action)
@@ -288,7 +289,7 @@ class TrainIsland:
                     self._record("rule:" + action[0], "observed_transition",
                                  {"inputs": [list(x) for x in inputs],
                                   "outputs": [None if x is None else list(x) for x in outputs]})
-                if self.transfer_rules is not None:
+                if self.transfer_rules is not None and not self.transfer_read_only:
                     self.transfer_rules.record(
                         action[0], inputs, outputs, self.transfer_domain,
                         f"rule:{self.transfer_domain}:{self.seed}:{senses.get('step', self._update_number)}:{action!r}")
