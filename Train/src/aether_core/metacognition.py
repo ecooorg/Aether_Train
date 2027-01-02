@@ -154,8 +154,10 @@ class ExperimentEngine:
             raise ValueError("Preregister before recording outcomes")
         e.outcomes.append(dict(outcome))
 
-    def summary(self, eid):
-        """Return arm means and an approximate independent-samples 95% interval."""
+    def summary(self, eid, min_samples=3):
+        """Return arm means only after each arm has the required number of observations."""
+        if min_samples < 1:
+            raise ValueError("min_samples must be positive")
         e = self.items[eid]
         groups = {e.control: [], e.treatment: []}
         for row in e.outcomes:
@@ -166,8 +168,9 @@ class ExperimentEngine:
         import math
         result = {"control_n": len(groups[e.control]),
                   "treatment_n": len(groups[e.treatment])}
-        if not groups[e.control] or not groups[e.treatment]:
-            return result | {"ready": False}
+        if (len(groups[e.control]) < min_samples
+                or len(groups[e.treatment]) < min_samples):
+            return result | {"ready": False, "required_per_arm": min_samples}
         means = {arm: sum(values)/len(values) for arm, values in groups.items()}
         def variance(values):
             mean = sum(values)/len(values)
