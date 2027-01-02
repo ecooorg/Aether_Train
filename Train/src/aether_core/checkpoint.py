@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import json
 import os
+import random
+from collections import Counter, deque
 from hashlib import sha256
 from pathlib import Path
 
 from .models import Observation, Hypothesis, canonical
 from .skills import Skill
 from .metacognition import Entry, Experiment
+from .population import PolicyGenome, PolicyPopulation
+from .uncertainty import DistributionShiftDetector
 
 SCHEMA_VERSION = 2
 
@@ -75,6 +79,21 @@ def save_agent_checkpoint(agent, path, metadata=None):
         "active_plan": list(agent.active_plan),
         "plan_states": list(agent.plan_states),
         "plan_index": agent.plan_index,
+        "population": {
+            "size": agent.population.size,
+            "members": [vars(member) for member in agent.population.members],
+            "rng_state": agent.population.rng.getstate(),
+        },
+        "shift_detectors": {
+            key: {
+                "window_size": detector.window_size,
+                "threshold": detector.threshold,
+                "min_samples": detector.min_samples,
+                "reference": dict(detector.reference),
+                "window": list(detector.window),
+            }
+            for key, detector in agent.shift_detectors.items()
+        },
     }
     envelope = {"record": body, "digest": sha256(canonical(body).encode()).hexdigest()}
     target = Path(path)
@@ -170,6 +189,34 @@ def load_agent_checkpoint(agent, path):
             or (parsed_active_plan and parsed_plan_index >= len(parsed_active_plan))
             or (not parsed_active_plan and parsed_plan_index != 0)):
         raise ValueError("Invalid checkpoint plan state")
+    parsed_population = None
+    population_row = body.get("population")
+    if population_row is not None:
+        population_size = int(population_row["size"])
+        members = [PolicyGenome(**row) for row in population_row["members"]]
+        if population_size < 2 or len(members) != population_size:
+            raise ValueError("Invalid policy population checkpoint")
+        population_rng = random.Random()
+        population_rng.setstate(_tuplify(population_row["rng_state"]))
+        parsed_population = PolicyPopulation(seed=0, size=population_size)
+        parsed_population.members = members
+        parsed_population.rng.setstate(population_rng.getstate())
+
+    parsed_shift_detectors = None
+    if "shift_detectors" in body:
+        parsed_shift_detectors = {}
+        for key, row in body["shift_detectors"].items():
+            detector = DistributionShiftDetector(
+                int(row["window_size"]), float(row["threshold"]), int(row["min_samples"]))
+            reference = Counter({str(label): int(count)
+                                 for label, count in row["reference"].items()})
+            window = [str(value) for value in row["window"]]
+            if len(window) > detector.window_size or any(count < 0 for count in reference.values()):
+                raise ValueError("Invalid distribution-shift checkpoint")
+            detector.reference = reference
+            detector.window = deque(window, maxlen=detector.window_size)
+            parsed_shift_detectors[key] = detector
+
     parsed_hypotheses = [Hypothesis(**row) for row in body.get("hypotheses", [])]
     parsed_experiments = []
     for row in body.get("experiments", []):
@@ -240,6 +287,12 @@ def load_agent_checkpoint(agent, path):
     agent.active_plan = parsed_active_plan
     agent.plan_states = parsed_plan_states
     agent.plan_index = parsed_plan_index
+    if parsed_population is not None:
+        agent.population.size = parsed_population.size
+        agent.population.members = parsed_population.members
+        agent.population.rng.setstate(parsed_population.rng.getstate())
+    if parsed_shift_detectors is not None:
+        agent.shift_detectors = parsed_shift_detectors
 
     counters = body.get("counters", {})
     agent.episodes_run = int(counters.get("episodes_run", 0))
