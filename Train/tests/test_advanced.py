@@ -226,6 +226,9 @@ def test_safe_experiments_require_both_arms_to_be_legal_and_low_risk():
     report = agent.experiments.summary(experiment.id)
     assert report["ready"]
     assert report["difference"] == 1.0
+    assert report["stratified_difference"] == 1.0
+    assert report["context_strata"][0]["control_n"] == 3
+    assert report["context_strata"][0]["treatment_n"] == 3
 
 
 def test_risk_bounded_beam_planner_finds_and_resumes_multi_step_safe_route(tmp_path):
