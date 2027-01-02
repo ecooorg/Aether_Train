@@ -278,12 +278,15 @@ class TrainIsland:
         if senses["strength"] > before["strength"]:
             reward += min(.2, (senses["strength"] - before["strength"]) / 100)
         if action[0] == "move":
+            self.moves += 1
             if senses["at"] != before["at"]:
                 reward += .04 if senses["at"] not in self.visited else 0.0
                 self.visited.add(senses["at"])
             else:
                 dx, dy = w.DIRS[action[1]]
-                self.blocked.add((before["at"][0] + dx, before["at"][1] + dy))
+                blocked_cell = (before["at"][0] + dx, before["at"][1] + dy)
+                self.blocked.add(blocked_cell)
+                self.blocked_at[blocked_cell] = self.moves
         if action[0] == "take" and new_bag != old_bag:
             reward += .35
         if action[0] in self.acts:
@@ -322,6 +325,21 @@ class TrainIsland:
                     self.inducer.record(kind, (original,), (new_items[0],))
                     self.pending.pop("bog" if kind == "steep" else "pit", None)
                     reward += .8
+        if action[0] == "eat" and len(action) > 1:
+            slot = action[1]
+            if 0 <= slot < len(old_bag) and old_bag[slot] is not None:
+                thing = old_bag[slot]
+                key = (thing.colour, thing.surface)
+                gain = senses["strength"] - before["strength"]
+                old_harm = self.food.get(key, (None, 0))[1]
+                self.food[key] = (gain, old_harm)
+                self.eaten = (senses["step"], key)
+        if (senses.get("event") == "pain" and self.eaten is not None
+                and senses["step"] - self.eaten[0] <= 160):
+            key = self.eaten[1]
+            old_gain = self.food.get(key, (None, 0))[0]
+            harm = senses["damage"] - before["damage"]
+            self.food[key] = (old_gain, harm)
         state = self._flat_state(senses)
         if self._pending_experiment is not None:
             experiment_id, assignment_index = self._pending_experiment
