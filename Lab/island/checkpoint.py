@@ -158,6 +158,17 @@ def load_island_checkpoint(agent, path):
         core_path.write_text(json.dumps(body["core"]), encoding="utf-8")
         restored_core.load_checkpoint(core_path)
 
+    pending_experiment = adapter.get("pending_experiment")
+    if pending_experiment is not None:
+        if (not isinstance(pending_experiment, (tuple, list))
+                or len(pending_experiment) != 2):
+            raise ValueError("Invalid pending experiment checkpoint")
+        experiment_id, assignment_index = pending_experiment
+        experiment = restored_core.experiments.items.get(experiment_id)
+        if (experiment is None or not isinstance(assignment_index, int)
+                or not 0 <= assignment_index < len(experiment.assignments)):
+            raise ValueError("Pending experiment assignment is missing from core checkpoint")
+
     parsed_inducer = TransitionInducer()
     samples = adapter["inducer_samples"]
     if not isinstance(samples, dict):
