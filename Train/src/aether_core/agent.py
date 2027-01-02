@@ -19,7 +19,7 @@ class TrainAgent:
         self.semantic=SemanticMemory(); self.world=WorldModel()
         self.beliefs=BeliefState(); self.outcomes=OutcomeTracker(); self.shift_detectors={}
         self.hypotheses=HypothesisEngine(); self.planner=StrategicPlanner()
-        self.self_model=SelfModel(); self.experiments=ExperimentEngine()
+        self.self_model=SelfModel(); self.experiments=ExperimentEngine(seed=seed)
         self.evolution=EvolutionEngine(); self.learner=QLearner(seed=seed)
         self.curriculum=CurriculumScheduler(); self.causal=CausalModel()
         self.skills=SkillLibrary(); self.counterfactual=CounterfactualEvaluator(self.learner)
