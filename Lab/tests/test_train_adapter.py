@@ -251,8 +251,14 @@ def test_daily_keep_restore_preserves_shared_transfer_library_identity():
 
 
 def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
+    from aether_core.skills import SkillLibrary
+
     source_world = run.w.Island(77)
-    source = TrainIsland(77)
+    library = SkillLibrary()
+    library.record("checkpoint-skill", {"night": False}, ("rest",),
+                   {"utility": "positive-reward"}, True, "checkpoint-evidence",
+                   evidence_domain="Island")
+    source = TrainIsland(77, transfer_skills=library)
     first_senses = source_world.senses()
     first_action = source.act(first_senses)
     next_senses = source_world.step(first_action)
@@ -261,9 +267,11 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
 
     path = tmp_path / "island-state.json"
     source.save_checkpoint(path, {"world": "Island", "seed": 77})
-    restored = TrainIsland(77)
+    restored = TrainIsland(77, transfer_skills=library)
     report = restored.load_checkpoint(path)
     assert report["loaded"]
+    assert restored.transfer_skills is library
+    assert "checkpoint-skill" in library.skills
     assert restored.inducer.predict("wet", (Thing(4, 3, 0),))[0] == (Thing(4, 3, 6),)
 
     expected = source.act(next_senses)
