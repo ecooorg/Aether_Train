@@ -24,6 +24,13 @@
 4. **Long-horizon planning:** evaluate multi-step plans against the same judge with ablations for memory, causal model, exploration and planning horizon.
 5. **Comparison discipline:** rerun all three worlds on new paired seeds, report every judge mark and failure, and retain per-seed raw results.
 
+
+## Guarded skill transfer (implemented)
+
+`Skill` now carries an explicit `scope` (`local` by default) and optional `domain`. Skills are not considered portable merely because they performed well on one island. A caller must explicitly pass them through `SkillLibrary.promote()` with a minimum-attempt and minimum-success gate. The receiving library can then use `import_transferable()` to copy only global skills whose action is legal in the target environment and whose domain is compatible. Conflicting definitions are reported and left untouched. Checkpoints and lineage snapshots preserve the scope/domain metadata; older skill records default to local.
+
+This is a guarded transfer primitive, not yet a claim that Train has discovered universal world laws. The island adapter currently learns local experience; the next integration step is to identify candidate invariant effects and promote them only after cross-island replication.
+
 ## Checkpoint API
 
 ```python
