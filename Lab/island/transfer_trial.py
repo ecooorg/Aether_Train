@@ -1,0 +1,112 @@
+"""Paired cross-world transfer experiment for Train.
+
+The library is trained on near and far worlds, then evaluated on held-out late-world
+seeds. A no-transfer baseline is run on the exact same target seeds first.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from statistics import mean
+
+from aether_core.skills import SkillLibrary
+from . import far_run, late_run, run
+
+
+def _numbers(value: str) -> list[int]:
+    result = []
+    for part in value.split(","):
+        first, separator, last = part.partition("-")
+        result.extend(range(int(first), int(last or first) + 1))
+    if len(set(result)) != len(result):
+        raise ValueError("seed lists must not contain duplicates")
+    return result
+
+
+def _late_score(life: dict) -> float:
+    day = max(life["exams"])
+    return float(life["exams"][day]["late"])
+
+
+def run_transfer_trial(source_seeds, target_seeds, days=7):
+    """Train a shared skill library on two worlds and compare late-world target lives."""
+    source_seeds = list(map(int, source_seeds))
+    target_seeds = list(map(int, target_seeds))
+    if not source_seeds or not target_seeds or days < 1:
+        raise ValueError("source seeds, target seeds and positive days are required")
+    if set(source_seeds) & set(target_seeds):
+        raise ValueError("source and target seeds must be disjoint")
+
+    run.set_transfer_library(None)
+    baseline = [late_run.life("learner", seed, days=days, learner="train")
+                for seed in target_seeds]
+
+    library = SkillLibrary()
+    sources = []
+    run.set_transfer_library(library)
+    try:
+        for seed in source_seeds:
+            sources.append(run.life("learner", seed, days=days, learner="train"))
+            sources.append(far_run.life("learner", seed, days=days, learner="train"))
+        transferred = [late_run.life("learner", seed, days=days, learner="train")
+                       for seed in target_seeds]
+    finally:
+        run.set_transfer_library(None)
+
+    baseline_scores = [_late_score(row) for row in baseline]
+    transferred_scores = [_late_score(row) for row in transferred]
+    deltas = [after - before for before, after in
+              zip(baseline_scores, transferred_scores, strict=True)]
+    exported = library.export()
+    promoted = [row for row in exported if row.get("scope") == "global"]
+    return {
+        "design": {
+            "source_worlds": ["Island", "FarIsland"],
+            "target_world": "LateIsland",
+            "source_seeds": source_seeds,
+            "target_seeds": target_seeds,
+            "days": days,
+            "judges_changed": False,
+        },
+        "baseline": baseline,
+        "source_training": sources,
+        "transfer": transferred,
+        "transfer_library": exported,
+        "summary": {
+            "baseline_late_mean": mean(baseline_scores),
+            "transfer_late_mean": mean(transferred_scores),
+            "paired_mean_delta": mean(deltas),
+            "paired_deltas": deltas,
+            "promoted_skill_count": len(promoted),
+            "promoted_skills": [row["name"] for row in promoted],
+        },
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source-seeds", required=True,
+                        help="training seeds, e.g. 1001-1008")
+    parser.add_argument("--target-seeds", required=True,
+                        help="held-out late-world seeds, e.g. 2001-2016")
+    parser.add_argument("--days", type=int, default=7)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args()
+    result = run_transfer_trial(_numbers(args.source_seeds),
+                                _numbers(args.target_seeds), args.days)
+    target = Path(args.out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    try:
+        temporary.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        temporary.replace(target)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    summary = result["summary"]
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
