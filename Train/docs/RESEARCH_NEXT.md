@@ -1,0 +1,36 @@
+# Train research cycle: persistence, discovery, transfer
+
+## Changes in this cycle
+
+- `aether_core.checkpoint` stores policy values, replay entries, episodic observations, skills, outcome counts, grouped intervention counts, curriculum statistics and counters in one atomic, checksummed checkpoint.
+- `TrainAgent.save_checkpoint()` and `TrainAgent.load_checkpoint()` expose save/restore. Loading validates the complete payload and checksum before mutating the live agent.
+- `QLearner.choose_ucb()` and `TrainAgent.act_exploratory()` add an uncertainty bonus based on actual state/action attempt counts. The island adapter now uses this choice among its legal candidate actions.
+- `CausalModel.contrast()` reports a within-group treated/control success-rate contrast and explicitly labels it observational, not causal proof.
+- The three compact Aether island life archives are stored separately in `Lab/reference_data/aether_island/`.
+
+## Important limitations
+
+- Checkpoints are local research artifacts, not encrypted storage. Do not put credentials, personal records or private chat exports in them.
+- A checkpoint preserves policy and experience but does not claim that all state abstractions transfer safely between different worlds. Transfer must be tested with held-out islands and negative-transfer checks.
+- UCB is a bounded exploration heuristic, not a substitute for a world model or a safe experiment planner. The environment remains the authority on legal actions.
+- `CausalModel.contrast()` is descriptive unless treatment assignment is randomized and confounding is controlled.
+- No result from the current synthetic benchmark demonstrates parity with Aether. All claims must be based on the unchanged island judges and paired held-out seeds.
+
+## Next research priorities
+
+1. **Persistent experience:** add checkpoint/resume to the island runner at episode/day boundaries; test exact resume equivalence and corruption recovery.
+2. **Causal discovery:** log explicit preconditions, interventions, controls, delayed outcomes and confounders; introduce randomized safe probes with preregistered metrics.
+3. **Transfer:** separate world-invariant skill/effect models from island-specific coordinates, resource locations and survival policies. Evaluate zero-shot transfer, fine-tuning and negative transfer on unseen island seeds.
+4. **Long-horizon planning:** evaluate multi-step plans against the same judge with ablations for memory, causal model, exploration and planning horizon.
+5. **Comparison discipline:** rerun all three worlds on new paired seeds, report every judge mark and failure, and retain per-seed raw results.
+
+## Checkpoint API
+
+```python
+from aether_core import TrainAgent
+agent = TrainAgent(seed=7)
+# ... run and learn ...
+agent.save_checkpoint("runs/agent.json", {"world": "near", "seed": 7})
+restored = TrainAgent(seed=8)
+restored.load_checkpoint("runs/agent.json")
+```

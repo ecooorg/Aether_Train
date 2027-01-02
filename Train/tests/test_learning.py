@@ -73,3 +73,40 @@ def test_run_episode_uses_next_states_available_actions_and_counts_episodes():
     assert agent.learner.q[("0", "advance")] > 0
     assert agent.status()["episodes"] == 8
     assert agent.status()["memory_records"] == 16
+
+
+def test_ucb_prefers_underexplored_action_then_uses_policy():
+    q=QLearner(seed=2)
+    q.q[("s","known")]=.2
+    assert q.choose_ucb("s",["known","unknown"],{"known":100,"unknown":0},.7)=="unknown"
+    q.q[("s","known")]=2
+    assert q.choose_ucb("s",["known","unknown"],{"known":100,"unknown":0},.7)=="known"
+
+
+def test_full_agent_checkpoint_round_trip(tmp_path):
+    source=TrainAgent(seed=11)
+    source.learn(("room",1),"inspect",1.0,done=True,family="island")
+    source.save_checkpoint(tmp_path/"agent.json",{"world":"near"})
+    restored=TrainAgent(seed=99)
+    result=restored.load_checkpoint(tmp_path/"agent.json")
+    assert result["loaded"] and result["metadata"]=={"world":"near"}
+    assert restored.learner.export_policy()==source.learner.export_policy()
+    assert len(restored.learner.replay_buffer)==len(source.learner.replay_buffer)
+    assert restored.episodic.verify() and len(restored.episodic.records())==1
+    assert restored.skills.export()==source.skills.export()
+    assert restored.outcomes.counts==source.outcomes.counts
+    assert restored.causal.groups==source.causal.groups
+
+
+def test_checkpoint_detects_tampering_before_mutating_agent(tmp_path):
+    import json
+    source=TrainAgent(seed=1)
+    source.learn("s","a",1,done=True)
+    path=tmp_path/"agent.json"
+    source.save_checkpoint(path)
+    data=json.loads(path.read_text())
+    data["record"]["learner"]["policy"]["s\\ta"]=999
+    path.write_text(json.dumps(data))
+    target=TrainAgent(seed=2)
+    with pytest.raises(ValueError): target.load_checkpoint(path)
+    assert not target.learner.q

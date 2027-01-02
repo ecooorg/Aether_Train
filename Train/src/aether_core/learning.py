@@ -19,6 +19,18 @@ class QLearner:
         values=self.values(state,actions); best=max(values.values())
         return self.rng.choice([a for a,v in values.items() if v==best])
 
+    def choose_ucb(self,state,actions,counts,exploration_weight=.7):
+        """Upper-confidence action choice using externally tracked real attempts."""
+        actions=tuple(actions)
+        if not actions: raise ValueError("actions cannot be empty")
+        if exploration_weight < 0 or not math.isfinite(exploration_weight):
+            raise ValueError("exploration_weight must be finite and non-negative")
+        total=sum(max(0,int(counts.get(a,0))) for a in actions)
+        values=self.values(state,actions)
+        scored={a:values[a]+exploration_weight*math.sqrt(math.log(total+2)/(max(0,int(counts.get(a,0)))+1)) for a in actions}
+        best=max(scored.values())
+        return self.rng.choice([a for a,v in scored.items() if abs(v-best)<1e-12])
+
     def update(self,state,action,reward,next_state=None,next_actions=(),done=False):
         reward=float(reward)
         if not math.isfinite(reward):

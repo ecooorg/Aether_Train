@@ -18,4 +18,4 @@ train-agent council-benchmark --episodes 300 --seeds 20 --specialists 3
 
 The environment owns action execution. Train does not execute arbitrary tools or mutate its source code. Policy evolution is numeric and bounded; candidate promotion is advisory and requires independent evaluation and human review. Repository analysis operates on supplied text snapshots and only produces read-only reports/diffs. Benchmark results are synthetic and do not establish general intelligence or superiority to another agent.
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/SAFETY.md](docs/SAFETY.md).
+See [docs/RESEARCH_NEXT.md](docs/RESEARCH_NEXT.md) for the current research cycle and checkpoint API.\n\nSee [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/SAFETY.md](docs/SAFETY.md).

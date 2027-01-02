@@ -469,7 +469,7 @@ class TrainIsland:
                                        "offers": list(senses.get("offers", ())) }))
         actions = self._candidates(senses)
         # Survival and gathering have deterministic priority; Train's policy chooses among genuinely novel experiments.
-        chosen = self.core.act(state, actions, explore=True)
+        chosen = self.core.act_exploratory(state, actions, exploration_weight=.65)
         self.previous_state = state
         self.before = senses
         self.last_action = chosen

@@ -38,6 +38,16 @@ class CausalModel:
         n, s = self.interventions[str(action)]
         return s/n if n else None
 
+    def contrast(self, action, control, group="default", min_trials=3):
+        """Descriptive within-group contrast; not causal proof without randomization."""
+        treated=self.groups[(str(group),str(action))]; baseline=self.groups[(str(group),str(control))]
+        if treated[0] < min_trials or baseline[0] < min_trials:
+            return {"ready":False,"group":str(group),"action":str(action),"control":str(control),"treated_trials":treated[0],"control_trials":baseline[0]}
+        return {"ready":True,"group":str(group),"action":str(action),"control":str(control),
+                "treated_trials":treated[0],"control_trials":baseline[0],
+                "treated_rate":treated[1]/treated[0],"control_rate":baseline[1]/baseline[0],
+                "rate_difference":treated[1]/treated[0]-baseline[1]/baseline[0],
+                "interpretation":"observational contrast; confounding is not ruled out"}
     def report(self):
         return {k: {"trials":v[0],"successes":v[1],
                     "rate":v[1]/v[0] if v[0] else None,

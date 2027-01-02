@@ -10,6 +10,7 @@ from .skills import SkillLibrary
 from .counterfactual import CounterfactualEvaluator
 from .population import PolicyPopulation
 from .uncertainty import BeliefState,OutcomeTracker,DistributionShiftDetector
+from .checkpoint import save_agent_checkpoint, load_agent_checkpoint
 
 class TrainAgent:
     """Standalone Train agent; environment owns action execution."""
@@ -49,6 +50,16 @@ class TrainAgent:
         return self.causal.recommend_intervention(actions,group=family)
 
     def act(self,state,actions,explore=True): return self.learner.choose(state,actions,explore)
+
+    def act_exploratory(self,state,actions,exploration_weight=.7):
+        counts={action:self.outcomes.counts[(str(state),str(action))][0] for action in actions}
+        return self.learner.choose_ucb(state,actions,counts,exploration_weight)
+
+    def save_checkpoint(self,path,metadata=None):
+        return save_agent_checkpoint(self,path,metadata or {})
+
+    def load_checkpoint(self,path):
+        return load_agent_checkpoint(self,path)
 
     def act_with_abstention(self,state,actions,min_lower_bound=.0):
         """Return an evidenced action, or None when evidence is insufficient."""
