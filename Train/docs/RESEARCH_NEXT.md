@@ -62,3 +62,10 @@ The current state precondition remains exact. This is deliberately conservative 
 Schema 2 also preserves the learner and experiment RNG streams, world observations, categorical beliefs, hypotheses, source-reliability evidence, confidence calibration, experiment assignments and portable-skill provenance. Schema 1 checkpoints are migrated on load with safe defaults for fields that did not previously exist.
 
 This still is not a byte-for-byte snapshot of every runtime object: distribution-shift detector windows, policy-population/evolution state, counterfactual evaluator internals, the island transition inducer, adapter navigation caches and the environment's own world state are not included. Exact whole-life resume therefore remains open work; the current API restores the agent's durable learning/reasoning core, not a running island simulation.
+
+
+## Cross-world transfer is now connected to island learning
+
+When an explicit shared SkillLibrary is supplied to TrainIsland, the adapter records action-level evidence using a small context abstraction (night, occupied inventory slots and coarse strength band). A skill is promoted automatically only after at least 10 attempts, at least 90% positive-reward outcomes, and evidence from at least two distinct world classes. Near, far and late runners pass the actual island class into Train; repeated seeds in the same world class do not count as cross-world replication. At use time, the abstraction must match and the action must still be in the target island's legal candidate set. Legacy exact-state transfer remains supported for compatibility.
+
+This is a narrow, evidence-gated policy-skill transfer mechanism, not a claim that all learned transition laws are universal. It is opt-in: experiments must explicitly share a library across source lives and preserve that library separately. It can still transfer a spurious action if the abstraction omits a relevant variable; negative-transfer and ablation tests remain mandatory.
