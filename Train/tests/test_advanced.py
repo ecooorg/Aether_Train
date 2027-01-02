@@ -108,3 +108,23 @@ def test_hypothesis_evidence_is_idempotent():
     hypothesis.update(False, "episode-1")
     assert hypothesis.support == 1 and hypothesis.contradiction == 0
     assert hypothesis.provenance == ["episode-1"]
+
+
+def test_lineage_merge_keeps_only_consistently_global_skill_scope(tmp_path):
+    left, right = TrainAgent(seed=1), TrainAgent(seed=2)
+    for agent, evidence in ((left, "left"), (right, "right")):
+        agent.skills.record("shared-global", {"x": 1}, "act", {"y": 2},
+                            True, evidence, scope="global")
+    left.skills.record("mixed-scope", {"a": 1}, "move", {"b": 2},
+                       True, "left-local", scope="global")
+    right.skills.record("mixed-scope", {"a": 1}, "move", {"b": 2},
+                        True, "right-local", scope="local")
+    p1, p2 = tmp_path / "left.json", tmp_path / "right.json"
+    LineageStore(p1).save(1, None, left.learner, left.skills, {})
+    LineageStore(p2).save(1, None, right.learner, right.skills, {})
+    merged_agent = TrainAgent(seed=3)
+    LineageStore(tmp_path / "merged.json").merge(
+        [p1, p2], merged_agent.learner, merged_agent.skills)
+    assert merged_agent.skills.skills["shared-global"].scope == "global"
+    assert merged_agent.skills.skills["mixed-scope"].scope == "local"
+    assert merged_agent.skills.skills["mixed-scope"].domain is None
