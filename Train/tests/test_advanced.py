@@ -247,3 +247,22 @@ def test_risk_bounded_beam_planner_finds_and_resumes_multi_step_safe_route(tmp_p
     assert restored.next_planned_action("middle", actions["middle"]) == "finish"
     assert restored.advance_plan("goal")
     assert restored.active_plan == []
+
+    class ToyWorld:
+        def __init__(self):
+            self.state = "start"
+
+        @property
+        def actions(self):
+            return actions[self.state]
+
+        def step(self, action):
+            self.state = graph[(self.state, action)]["next_state"]
+            return self.state, 1.0, self.state == "goal", {}
+
+    executing = TrainAgent(seed=101)
+    executing.load_checkpoint(checkpoint)
+    world = ToyWorld()
+    executing.run_episode(world, max_steps=2)
+    assert world.state == "goal"
+    assert executing.active_plan == []
