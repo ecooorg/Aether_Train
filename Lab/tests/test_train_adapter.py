@@ -180,7 +180,7 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
 
     library = SkillLibrary()
     senses = run.w.Island(41).senses() | {
-        "bag": [Thing(0, 0, 0), None, None, None, None],
+        "bag": [Thing(0, 0, 0), None, None, None],
         "water": True,
         "heat": True,
     }
@@ -378,7 +378,7 @@ def test_transfer_trial_reports_deterministic_paired_uncertainty():
 
 def test_island_safe_probe_requires_explicit_risk_and_resumes_pending_assignment(tmp_path):
     senses = run.w.Island(111).senses() | {
-        "bag": [Thing(0, 0, 0), None, None, None, None],
+        "bag": [Thing(0, 0, 0), None, None, None],
         "water": True,
         "heat": True,
     }
@@ -423,7 +423,7 @@ def test_strong_local_q_preference_can_veto_a_transferred_skill():
     from aether_core.skills import SkillLibrary
 
     senses = run.w.Island(121).senses() | {
-        "bag": [Thing(0, 0, 0), None, None, None, None],
+        "bag": [Thing(0, 0, 0), None, None, None],
         "water": True,
         "heat": True,
     }
@@ -467,7 +467,7 @@ def test_target_local_transition_observation_vetoes_frozen_transferred_rule():
 def test_train_learns_food_gain_and_delayed_harm_and_prioritizes_safe_food():
     item = Thing(1, 2, 0)
     senses = run.w.Island(141).senses() | {
-        "bag": [item, None, None, None, None],
+        "bag": [item, None, None, None],
         "strength": 50,
         "damage": 0,
     }
@@ -485,7 +485,7 @@ def test_train_learns_food_gain_and_delayed_harm_and_prioritizes_safe_food():
     before = senses | {"step": 10}
     learner.last_action = ("eat", 0)
     learner.before = before
-    after = before | {"bag": [None, None, None, None, None],
+    after = before | {"bag": [None, None, None, None],
                       "strength": 60, "step": 11}
     learner._reward_transition(after)
     assert learner.food[(item.colour, item.surface)] == (10, 0)
@@ -558,7 +558,7 @@ def test_train_errand_navigates_to_and_uses_special_places_once_per_item():
         "strength": 100,
         "damage": 0,
         "night": False,
-        "bag": [Thing(1, 1, 1), None, None, None, None],
+        "bag": [Thing(1, 1, 1), None, None, None],
         "offers": (),
     }
     x, y = senses["at"]
@@ -589,7 +589,7 @@ def test_model_based_novelty_prioritizes_unexplored_transformations():
     agent = TrainIsland(161)
     item = Thing(1, 2, 0)
     senses = run.w.Island(161).senses() | {
-        "bag": [item, None, None, None, None],
+        "bag": [item, None, None, None],
         "strength": 100,
         "damage": 0,
         "night": False,
@@ -612,7 +612,7 @@ def test_forgetful_control_forgets_models_but_keeps_world_and_body_history():
         "strength": 100,
         "damage": 0,
         "night": False,
-        "bag": [None, None, None, None, None],
+        "bag": [None, None, None, None],
         "offers": (),
     }
     x, y = senses["at"]
@@ -644,7 +644,7 @@ def test_train_collects_adjacent_crops_before_item_gathering():
         "strength": 100,
         "damage": 0,
         "night": False,
-        "bag": [None, None, None, None, None],
+        "bag": [None, None, None, None],
         "offers": (),
     }
     x, y = senses["at"]
