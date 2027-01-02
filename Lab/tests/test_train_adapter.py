@@ -246,3 +246,32 @@ def test_daily_keep_restore_preserves_shared_transfer_library_identity():
     agent.restore(kept)
     assert agent.transfer_skills is library
     assert "shared" in agent.transfer_skills.skills
+
+
+def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
+    source_world = run.w.Island(77)
+    source = TrainIsland(77)
+    first_senses = source_world.senses()
+    first_action = source.act(first_senses)
+    next_senses = source_world.step(first_action)
+    source.inducer.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),))
+    source.core.learner.q[("checkpoint-probe", "act")] = 0.75
+
+    path = tmp_path / "island-state.json"
+    source.save_checkpoint(path, {"world": "Island", "seed": 77})
+    restored = TrainIsland(77)
+    report = restored.load_checkpoint(path)
+    assert report["loaded"]
+    assert restored.inducer.predict("wet", (Thing(4, 3, 0),))[0] == (Thing(4, 3, 6),)
+
+    expected = source.act(next_senses)
+    actual = restored.act(next_senses)
+    assert actual == expected
+    assert restored.core.learner.q == source.core.learner.q
+    assert restored.visited == source.visited
+
+    payload = json.loads(path.read_text())
+    payload["record"]["adapter"]["day"] = 999
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="integrity"):
+        restored.load_checkpoint(path)
