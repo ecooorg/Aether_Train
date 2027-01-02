@@ -156,31 +156,86 @@ class ExperimentEngine:
         e.outcomes.append(dict(outcome))
 
     def summary(self, eid, min_samples=3):
-        """Return arm means only after each arm has the required number of observations."""
-        if min_samples < 1:
-            raise ValueError("min_samples must be positive")
+        """Report pooled and context-stratified estimates after adequate observations."""
+        if not isinstance(min_samples, int) or isinstance(min_samples, bool) or min_samples < 1:
+            raise ValueError("min_samples must be a positive integer")
         e = self.items[eid]
         groups = {e.control: [], e.treatment: []}
-        for row in e.outcomes:
-            if "arm" in row and "outcome" in row:
-                value = row["outcome"].get(e.success_metric)
-                if isinstance(value, (int, float)):
-                    groups[row["arm"]].append(float(value))
+        strata = defaultdict(lambda: {e.control: [], e.treatment: []})
         import math
+        for row in e.outcomes:
+            arm = row.get("arm")
+            if arm not in groups or "outcome" not in row:
+                continue
+            value = row["outcome"].get(e.success_metric)
+            if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                    or not math.isfinite(value)):
+                continue
+            value = float(value)
+            groups[arm].append(value)
+            strata[str(row.get("context_key", "<missing>"))][arm].append(value)
+
         result = {"control_n": len(groups[e.control]),
                   "treatment_n": len(groups[e.treatment])}
         if (len(groups[e.control]) < min_samples
                 or len(groups[e.treatment]) < min_samples):
             return result | {"ready": False, "required_per_arm": min_samples}
-        means = {arm: sum(values)/len(values) for arm, values in groups.items()}
+
+        def mean(values):
+            return sum(values) / len(values)
+
         def variance(values):
-            mean = sum(values)/len(values)
-            return sum((x-mean)**2 for x in values)/(len(values)-1) if len(values)>1 else 0.0
-        difference = means[e.treatment] - means[e.control]
-        se = math.sqrt(variance(groups[e.treatment])/len(groups[e.treatment]) +
-                       variance(groups[e.control])/len(groups[e.control]))
-        return result | {"ready": True, "control_mean": means[e.control],
-                         "treatment_mean": means[e.treatment],
-                         "difference": difference,
-                         "approx_95_interval": [difference-1.96*se, difference+1.96*se],
-                         "interpretation": "randomized estimate within recorded context strata; check balance and sample size"}
+            centre = mean(values)
+            return sum((value - centre) ** 2 for value in values) / (len(values) - 1) if len(values) > 1 else 0.0
+
+        control_mean = mean(groups[e.control])
+        treatment_mean = mean(groups[e.treatment])
+        difference = treatment_mean - control_mean
+        se = math.sqrt(variance(groups[e.treatment]) / len(groups[e.treatment]) +
+                       variance(groups[e.control]) / len(groups[e.control]))
+
+        context_rows = []
+        weighted_differences = []
+        weighted_variances = []
+        total_weight = 0
+        unpaired_contexts = []
+        for context_key, arms in sorted(strata.items()):
+            control_values, treatment_values = arms[e.control], arms[e.treatment]
+            row = {"context_key": context_key, "control_n": len(control_values),
+                   "treatment_n": len(treatment_values)}
+            if control_values and treatment_values:
+                row["difference"] = mean(treatment_values) - mean(control_values)
+                weight = len(control_values) + len(treatment_values)
+                weighted_differences.append(weight * row["difference"])
+                weighted_variances.append(
+                    weight ** 2 * (variance(control_values) / len(control_values) +
+                                   variance(treatment_values) / len(treatment_values)))
+                total_weight += weight
+            else:
+                unpaired_contexts.append(context_key)
+            context_rows.append(row)
+
+        stratified_difference = (sum(weighted_differences) / total_weight
+                                 if total_weight else None)
+        stratified_interval = None
+        if total_weight:
+            stratified_se = math.sqrt(sum(weighted_variances)) / total_weight
+            stratified_interval = [
+                stratified_difference - 1.96 * stratified_se,
+                stratified_difference + 1.96 * stratified_se,
+            ]
+        return result | {
+            "ready": True,
+            "control_mean": control_mean,
+            "treatment_mean": treatment_mean,
+            "difference": difference,
+            "approx_95_interval": [difference - 1.96 * se, difference + 1.96 * se],
+            "context_strata": context_rows,
+            "unpaired_contexts": unpaired_contexts,
+            "stratified_difference": stratified_difference,
+            "stratified_approx_95_interval": stratified_interval,
+            "interpretation": (
+                "randomized pooled estimate; the stratified estimate uses only contexts "
+                "where both arms were observed, so inspect context balance and sample size"
+            ),
+        }
