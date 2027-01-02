@@ -171,3 +171,35 @@ def test_island_adapter_uses_only_replicated_legal_transferable_skill():
 
     target = TrainIsland(8, transfer_skills=library)
     assert target.act(senses) == action
+
+
+def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
+    from aether_core.skills import SkillLibrary
+
+    library = SkillLibrary()
+    senses = run.w.Island(41).senses()
+    source = TrainIsland(41, transfer_skills=library)
+    action = source._candidates(senses)[0]
+    for _ in range(5):
+        source._record_transfer_evidence(action, 1.0, senses)
+    skill = next(iter(library.skills.values()))
+    assert skill.scope == "local"
+    assert len(skill.evidence_domains) == 1
+
+    second = TrainIsland(42, transfer_skills=library)
+    for _ in range(5):
+        second._record_transfer_evidence(action, 1.0, senses)
+    skill = next(iter(library.skills.values()))
+    assert skill.scope == "global"
+    assert skill.attempts == 10
+    assert len(skill.evidence_domains) == 2
+
+    target = TrainIsland(43, transfer_skills=library)
+    assert target.act(senses) == action
+
+    # A context mismatch must not force the transferred action.
+    mismatched = senses | {"night": not senses["night"]}
+    mismatch_target = TrainIsland(44, transfer_skills=library)
+    candidates = mismatch_target._candidates(mismatched)
+    if action not in candidates:
+        assert mismatch_target.act(mismatched) in candidates
