@@ -576,7 +576,9 @@ class TrainIsland:
                 min_trials=3, min_consistency=.9, min_domains=2)
             if shared is not None and shared[1] >= .9:
                 outputs, confidence = shared
-                return outputs[0], outputs[1] if b is not None else None, "", confidence
+                local_outputs, local_confidence = self.inducer.predict_exact(verb, inputs)
+                if not local_confidence or local_outputs == outputs:
+                    return outputs[0], outputs[1] if b is not None else None, "", confidence
         outputs, confidence = (self.inducer.predict_exact(verb, inputs) if self.rote
                                 else self.inducer.predict(verb, inputs))
         if confidence <= 0:
