@@ -466,6 +466,41 @@ class TrainIsland:
                 return cell
         return None
 
+    def good_food(self, thing):
+        gain, harm = self.food.get((thing.colour, thing.surface), (None, 0))
+        return gain is not None and gain > 0 and harm == 0
+
+    def worth_tasting(self, thing):
+        return (thing.colour, thing.surface) not in self.food
+
+    def _interest(self, thing, bag=()):
+        score = sum(not self.inducer.tried(verb, (thing,)) for verb in ("heat", "wet"))
+        others = [item for item in bag if item is not None and item != thing]
+        for verb in TWO_HANDED:
+            pairs = [not self.inducer.tried(verb, (thing, other))
+                     or not self.inducer.tried(verb, (other, thing)) for other in others]
+            score += max(pairs, default=True)
+        score += .5 * self.worth_tasting(thing)
+        score += .1 * (thing.surface in (FIRED, COOKED))
+        return float(score) + .05
+
+    def _survival_action(self, senses, actions):
+        bag = senses["bag"]
+        held = [i for i, thing in enumerate(bag) if thing is not None]
+        if senses["strength"] < 60:
+            for slot in held:
+                if self.good_food(bag[slot]) and ("eat", slot) in actions:
+                    return ("eat", slot)
+        if senses["strength"] < 70:
+            for slot in held:
+                if self.worth_tasting(bag[slot]) and ("eat", slot) in actions:
+                    return ("eat", slot)
+        if senses["strength"] < 15 or (senses["damage"] > 60 and senses["night"]):
+            target = self._special_target(senses, {"shelter"})
+            move = self._navigate_adjacent(senses, target) if target else None
+            return move or ("rest",)
+        return None
+
     def _experiment_actions(self, senses):
         bag = senses["bag"]
         occupied = [i for i, item in enumerate(bag) if item is not None]
