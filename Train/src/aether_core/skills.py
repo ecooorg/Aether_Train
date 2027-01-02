@@ -30,10 +30,10 @@ class SkillLibrary:
         skill = self.skills.get(name)
         if skill is None:
             scope = "local" if scope is None else scope
-            if scope not in ("local", "global"):
-                raise ValueError("skill scope must be local or global")
+            if scope != "local":
+                raise ValueError("new skills start local; use promote() to make them portable")
             skill = Skill(name, dict(state), action, dict(effects),
-                          scope=scope, domain=domain)
+                          scope="local", domain=domain)
             self.skills[name] = skill
         else:
             effective_scope = skill.scope if scope is None else scope
