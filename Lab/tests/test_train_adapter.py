@@ -513,11 +513,14 @@ def test_train_goal_memory_flicker_detection_and_temporary_blocked_cells():
     agent._update_senses(base)
     assert blocked not in agent.blocked
 
-    target = (6, 6)
+    x, y = base["at"]
+    target = (1 if x > w.SIZE // 2 else w.SIZE - 2,
+              1 if y > w.SIZE // 2 else w.SIZE - 2)
+    other = (target[0], target[1] - 1 if target[1] > 1 else target[1] + 1)
     agent.aim = (target, 100)
-    visible = base | {"seen": {
+    visible = base | {"strength": 100, "damage": 0, "night": False, "seen": {
         target: ("thing", Thing(3, 1, 2)),
-        (2, 7): ("thing", Thing(0, 2, 1)),
+        other: ("thing", Thing(0, 2, 1)),
     }}
     agent._update_senses(visible)
     expected = agent._navigate_adjacent(visible, target)
