@@ -174,13 +174,14 @@ class TrainIsland:
 
     def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
                  goals: str = "own", rote: bool = False, transfer_skills=None,
-                 transfer_domain: str = "near"):
+                 transfer_domain: str = "near", transfer_rules=None):
         self.seed = int(seed)
         self.rng = random.Random(f"train-island:{seed}")
         self.exam_rng = random.Random(f"train-island-exam:{seed}")
         self.core = TrainAgent(seed=seed)
         self.transfer_skills = transfer_skills
         self.transfer_domain = str(transfer_domain)
+        self.transfer_rules = transfer_rules
         self.inducer = TransitionInducer()
         self.memory = bool(memory)
         self.noise_guard = bool(noise_guard)
@@ -287,6 +288,10 @@ class TrainIsland:
                     self._record("rule:" + action[0], "observed_transition",
                                  {"inputs": [list(x) for x in inputs],
                                   "outputs": [None if x is None else list(x) for x in outputs]})
+                if self.transfer_rules is not None:
+                    self.transfer_rules.record(
+                        action[0], inputs, outputs, self.transfer_domain,
+                        f"rule:{self.seed}:{senses.get('step', self._update_number)}:{action!r}")
         if action[0] == "put" and len(action) == 3:
             dx, dy = w.DIRS[action[2]]
             place = (before["at"][0] + dx, before["at"][1] + dy)
@@ -529,6 +534,13 @@ class TrainIsland:
 
     def _apply(self, verb, a, b=None):
         inputs = (a,) if b is None else (a, b)
+        if self.transfer_rules is not None and not self.rote:
+            shared = self.transfer_rules.predict(
+                verb, inputs, target_domain=self.transfer_domain,
+                min_trials=3, min_consistency=.9, min_domains=2)
+            if shared is not None and shared[1] >= .9:
+                outputs, confidence = shared
+                return outputs[0], outputs[1] if b is not None else None, "", confidence
         outputs, confidence = (self.inducer.predict_exact(verb, inputs) if self.rote
                                 else self.inducer.predict(verb, inputs))
         if confidence <= 0:
@@ -569,15 +581,19 @@ class TrainIsland:
     def keep(self):
         # The shared transfer library belongs to the experiment, not to one life snapshot.
         state = deepcopy({key: value for key, value in self.__dict__.items()
-                          if key != "transfer_skills"})
+                          if key not in ("transfer_skills", "transfer_rules")})
         state["__shared_transfer_skills_ref__"] = self.transfer_skills
+        state["__shared_transfer_rules_ref__"] = self.transfer_rules
         return state
 
     def restore(self, kept):
         shared_library = kept.get("__shared_transfer_skills_ref__", self.transfer_skills)
+        shared_rules = kept.get("__shared_transfer_rules_ref__", self.transfer_rules)
         state = deepcopy({key: value for key, value in kept.items()
-                          if key != "__shared_transfer_skills_ref__"})
+                          if key not in ("__shared_transfer_skills_ref__",
+                                         "__shared_transfer_rules_ref__")})
         state["transfer_skills"] = shared_library
+        state["transfer_rules"] = shared_rules
         self.__dict__.clear()
         self.__dict__.update(state)
 
