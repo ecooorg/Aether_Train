@@ -66,6 +66,8 @@ class ExperimentEngine:
         self.rng = random.Random(seed)
 
     def design(self, question, hypothesis_id, control, treatment, success_metric):
+        if control == treatment or not success_metric:
+            raise ValueError("experiments require distinct arms and a success metric")
         e = Experiment(question, hypothesis_id, control, treatment, success_metric)
         self.items[e.id] = e
         return e
@@ -108,6 +110,8 @@ class ExperimentEngine:
         if not 0 <= max_risk <= 1:
             raise ValueError("max_risk must be in [0, 1]")
         e = self.items[eid]
+        if safe_actions is None or legal_actions is None:
+            return None
         legal = set(legal_actions)
         risks = (dict(safe_actions) if isinstance(safe_actions, dict)
                  else {action: 0.0 for action in safe_actions})
