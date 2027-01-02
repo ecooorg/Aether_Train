@@ -322,6 +322,8 @@ class TrainIsland:
             assignment = experiment.assignments[assignment_index]
             outcome = {"success": reward > 0, "reward": reward}
             self.core.record_experimental_outcome(experiment_id, assignment, outcome)
+            self.core.causal.record_intervention(
+                assignment["arm"], outcome["success"], group=experiment_id)
             observation = Observation(
                 "island", "experiment_outcome",
                 {"experiment_id": experiment_id, "arm": assignment["arm"],
