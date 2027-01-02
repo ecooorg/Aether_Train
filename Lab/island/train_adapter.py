@@ -282,7 +282,7 @@ class TrainIsland:
             if senses["at"] != before["at"]:
                 reward += .04 if senses["at"] not in self.visited else 0.0
                 self.visited.add(senses["at"])
-            else:
+            elif senses.get("event") != "collapsed":
                 dx, dy = w.DIRS[action[1]]
                 blocked_cell = (before["at"][0] + dx, before["at"][1] + dy)
                 self.blocked.add(blocked_cell)
