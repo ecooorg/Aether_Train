@@ -46,6 +46,8 @@ cd Lab
 python -m island.transfer_trial --source-seeds 1001-1008 --target-seeds 2001-2016 --days 7 --out results/train-transfer.json
 ```
 
+The seed ranges above illustrate command syntax only. The runner checks that source and target sets are disjoint, but does not scan the private Aether-data lives ledger; do not describe arbitrary ranges as fresh without running the full local ledger check.
+
 The runner first measures no-transfer Train and pinned Aether baselines on the target seeds, then trains shared skill and transition-rule libraries on near and far source lives, and finally evaluates transfer on the same target seeds. It retains raw life records, the exported libraries, promoted-skill names, transition rules and paired late-score deltas against both baselines. A transition rule is used only when the same exact input/output mapping is consistent in at least two source world types; contradictory evidence in the target world vetoes transfer. This is a paired late-world comparison, not yet a full three-world Train-vs-Aether comparison. With the fixed late judge seed block `6001-6016` and seven days, it also runs the unchanged `late_judge` for Train without transfer, Train with frozen transfer, and pinned Aether, each with its corresponding forgetting control. Those fixed seeds are a reproduction set, not a fresh holdout.
 
 
