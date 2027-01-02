@@ -76,12 +76,12 @@ class LineageStore:
         policy, parsed_skills, parsed_episodes = self._validated(self._read())
         # Inherit only missing Q entries; a child's local experience takes precedence.
         for key, value in policy.items():
-            if not isinstance(key, str) or "\\t" not in key:
+            if not isinstance(key, str) or "\t" not in key:
                 raise ValueError("invalid lineage policy key")
             numeric = float(value)
             if not isfinite(numeric):
                 raise ValueError("lineage policy values must be finite")
-            state, action = key.split("\\t", 1)
+            state, action = key.split("\t", 1)
             learner.q.setdefault((state, action), numeric)
         for skill in parsed_skills:
             current = skills.skills.get(skill.name)
