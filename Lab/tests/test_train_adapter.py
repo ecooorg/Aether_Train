@@ -250,14 +250,20 @@ def test_runner_labels_transfer_evidence_by_actual_world_type():
 def test_daily_keep_restore_preserves_shared_transfer_library_identity():
     from aether_core.skills import SkillLibrary
 
+    from island.rule_transfer import RuleLibrary
+
     library = SkillLibrary()
-    agent = TrainIsland(61, transfer_skills=library)
+    rules = RuleLibrary()
+    agent = TrainIsland(61, transfer_skills=library, transfer_rules=rules)
     kept = agent.keep()
     library.record("shared", {"night": False}, ("rest",), {"utility": "positive-reward"},
                    True, "external-evidence", evidence_domain="Island")
+    rules.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),), "Island", "external-rule")
     agent.restore(kept)
     assert agent.transfer_skills is library
+    assert agent.transfer_rules is rules
     assert "shared" in agent.transfer_skills.skills
+    assert len(agent.transfer_rules.rules) == 1
 
 
 def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
