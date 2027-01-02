@@ -103,6 +103,8 @@ def save_island_checkpoint(agent, path, metadata=None):
         "adapter": _pack(_adapter_state(agent)),
         "transfer_skills": _pack(agent.transfer_skills.export()
                                  if agent.transfer_skills is not None else []),
+        "transfer_rules": _pack(agent.transfer_rules.export()
+                                if agent.transfer_rules is not None else []),
     }
     envelope = {"record": body, "digest": sha256(canonical(body).encode()).hexdigest()}
     temporary = target.with_name(target.name + ".tmp")
@@ -160,6 +162,11 @@ def load_island_checkpoint(agent, path):
     parsed_skills = _unpack(body.get("transfer_skills", []))
     if not isinstance(parsed_skills, list):
         raise ValueError("Invalid transferable skill checkpoint")
+    parsed_rules_rows = _unpack(body.get("transfer_rules", []))
+    if not isinstance(parsed_rules_rows, list):
+        raise ValueError("Invalid transferable rule checkpoint")
+    from .rule_transfer import RuleLibrary
+    parsed_rules = RuleLibrary.from_export(parsed_rules_rows)
     parsed_skill_map = {}
     for row in parsed_skills:
         skill = Skill(**row)
@@ -174,6 +181,9 @@ def load_island_checkpoint(agent, path):
     parsed_library = agent.transfer_skills
     if parsed_skill_map and parsed_library is None:
         parsed_library = SkillLibrary()
+    parsed_rule_library = agent.transfer_rules
+    if parsed_rules_rows and parsed_rule_library is None:
+        parsed_rule_library = parsed_rules
 
     # Validate RNG states on temporary generators before changing the live object.
     probe_rng, probe_exam_rng = random.Random(), random.Random()
@@ -190,7 +200,10 @@ def load_island_checkpoint(agent, path):
     agent.exam_rng.setstate(probe_exam_rng.getstate())
     if parsed_library is not None:
         parsed_library.skills = parsed_skill_map
+    if parsed_rule_library is not None and parsed_rule_library is not parsed_rules:
+        parsed_rule_library.rules = parsed_rules.rules
     agent.transfer_skills = parsed_library
+    agent.transfer_rules = parsed_rule_library
     agent.acts = tuple(state.pop("acts"))
     agent.memory = bool(state.pop("memory"))
     agent.noise_guard = bool(state.pop("noise_guard"))
