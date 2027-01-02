@@ -3,6 +3,11 @@ on:
   push:
     paths:
       - ".github/workflows/train-island-compare.yml"
+      - "Lab/island/**"
+      - "Lab/tests/**"
+      - "Train/src/aether_core/**"
+      - "Train/tests/**"
+      - "Train/docs/RESEARCH_NEXT.md"
   workflow_dispatch:
 
 permissions:
