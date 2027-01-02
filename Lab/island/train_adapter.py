@@ -475,13 +475,21 @@ class TrainIsland:
     def worth_tasting(self, thing):
         return (thing.colour, thing.surface) not in self.food
 
+    def _uncovered(self, verb, inputs):
+        if self.inducer.tried(verb, inputs):
+            return 0.0
+        outputs, confidence = self.inducer.predict(verb, inputs)
+        return max(0.0, 1.0 - confidence) + (.3 if outputs != tuple(inputs) else 0.0)
+
     def _interest(self, thing, bag=()):
-        score = sum(not self.inducer.tried(verb, (thing,)) for verb in ("heat", "wet"))
+        if self.goals == "chance":
+            return 2 * self.rng.random()
+        score = sum(self._uncovered(verb, (thing,)) for verb in ("heat", "wet"))
         others = [item for item in bag if item is not None and item != thing]
         for verb in TWO_HANDED:
-            pairs = [not self.inducer.tried(verb, (thing, other))
-                     or not self.inducer.tried(verb, (other, thing)) for other in others]
-            score += max(pairs, default=True)
+            pairs = [max(self._uncovered(verb, (thing, other)),
+                         self._uncovered(verb, (other, thing))) for other in others]
+            score += max(pairs, default=1.0)
         score += .5 * self.worth_tasting(thing)
         score += .1 * (thing.surface in (FIRED, COOKED))
         return float(score) + .05
