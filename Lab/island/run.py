@@ -37,7 +37,7 @@ TRANSFER_RULES = None
 
 
 def set_transfer_library(library, rules=None):
-    """Opt in to a shared cross-world skill library for sequential transfer experiments."""
+    """Opt in to shared cross-world skill and transition-rule libraries for sequential experiments."""
     global TRANSFER_SKILLS, TRANSFER_RULES
     TRANSFER_SKILLS = library
     TRANSFER_RULES = rules
