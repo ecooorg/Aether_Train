@@ -773,18 +773,24 @@ class TrainIsland:
             self._pending_experiment = (experiment_id, probe["assignment"]["index"])
         else:
             self._pending_experiment = None
-            novel_action = self._best_novel_action(senses, actions)
-            policy_action = (novel_action if novel_action is not None
-                             else self.core.act_exploratory(
-                                 state, actions, exploration_weight=.65))
+            policy_action = self.core.act_exploratory(
+                state, actions, exploration_weight=.65)
             chosen = policy_action
+            novel_action = self._best_novel_action(senses, actions)
+            if novel_action is not None:
+                state_key = self.core.learner.key(state)
+                q_novel = self.core.learner.q.get((state_key, novel_action), 0.0)
+                q_policy = self.core.learner.q.get((state_key, policy_action), 0.0)
+                novelty_bonus = .2 * self._novelty(novel_action, senses)
+                if q_novel + novelty_bonus >= q_policy:
+                    chosen = novel_action
             if inherited:
                 # Transfer is a prior, not a command: a strong local Q preference can veto it.
                 skill_action = inherited[0].action
                 state_key = self.core.learner.key(state)
                 q_skill = self.core.learner.q.get((state_key, skill_action), 0.0)
-                q_policy = self.core.learner.q.get((state_key, policy_action), 0.0)
-                if q_skill >= q_policy - .1:
+                q_chosen = self.core.learner.q.get((state_key, chosen), 0.0)
+                if q_skill >= q_chosen - .1:
                     chosen = skill_action
         self.previous_state = state
         self.before = senses
