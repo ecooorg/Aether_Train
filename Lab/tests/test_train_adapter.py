@@ -473,6 +473,12 @@ def test_train_learns_food_gain_and_delayed_harm_and_prioritizes_safe_food():
     agent.food[(item.colour, item.surface)] = (10, 0)
     assert agent.act(senses) == ("eat", 0)
 
+    unknown = TrainIsland(144)
+    assert unknown.act(senses | {"strength": 65}) == ("eat", 0)
+    harmful = TrainIsland(145)
+    harmful.food[(item.colour, item.surface)] = (10, 5)
+    assert harmful.act(senses)[0] != "eat"
+
     learner = TrainIsland(142)
     before = senses | {"step": 10}
     learner.last_action = ("eat", 0)
