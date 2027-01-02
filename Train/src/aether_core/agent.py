@@ -98,7 +98,7 @@ class TrainAgent:
             self.clear_plan()
             return None
         action = self.active_plan[self.plan_index]
-        if action not in set(legal_actions):
+        if action not in legal_actions:
             self.clear_plan()
             return None
         return action
