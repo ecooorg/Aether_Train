@@ -203,6 +203,13 @@ def test_safe_experiments_require_both_arms_to_be_legal_and_low_risk():
         {"heat": 0.01, "wet": 0.25}, max_risk=0.05)
     assert rejected is None
     assert not agent.experiments.items[experiment.id].assignments
+    assert agent.choose_experimental_action(
+        experiment.id, {"item": "same"}, ["heat", "wet"],
+        {"heat": 0.01, "wet": 0.02}, max_risk=float("nan")) is None
+    assert agent.choose_experimental_action(
+        experiment.id, {"item": "same"}, ["heat", "wet"],
+        {"heat": 0.01, "wet": 0.02}, max_risk=True) is None
+    assert not agent.experiments.items[experiment.id].assignments
 
     assignments = []
     for index in range(6):
