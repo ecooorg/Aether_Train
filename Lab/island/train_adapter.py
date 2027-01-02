@@ -204,6 +204,7 @@ class TrainIsland:
         self._last_action_step = 0
         self._last_forecast = None
         self._update_number = 0
+        self._pending_experiment = None
 
     def _record(self, subject, predicate, value, context=None):
         return self.core.observe(Observation(subject, predicate, value, context=context or {}, source="island"))
@@ -315,6 +316,12 @@ class TrainIsland:
                     self.pending.pop("bog" if kind == "steep" else "pit", None)
                     reward += .8
         state = self._flat_state(senses)
+        if self._pending_experiment is not None:
+            experiment_id, assignment_index = self._pending_experiment
+            assignment = self.core.experiments.items[experiment_id].assignments[assignment_index]
+            self.core.record_experimental_outcome(
+                experiment_id, assignment, {"success": reward > 0, "reward": reward})
+            self._pending_experiment = None
         if self.previous_state is not None:
             next_actions = self._candidates(senses)
             try:
@@ -492,7 +499,7 @@ class TrainIsland:
             actions = [("rest",)]
         return list(dict.fromkeys(actions))
 
-    def act(self, senses):
+    def act(self, senses, experiment_id=None, safe_actions=None, max_experiment_risk=0.05):
         if not self.memory and senses["day"] != self.day:
             self.core = TrainAgent(seed=self.seed + senses["day"])
             self.inducer = TransitionInducer()
@@ -508,6 +515,7 @@ class TrainIsland:
             self.before = None
             self._move_costs = defaultdict(lambda: deque(maxlen=30))
             self._baseline_cost.clear()
+            self._pending_experiment = None
         self.day = senses["day"]
         self._reward_transition(senses)
         self._update_senses(senses)
@@ -526,8 +534,16 @@ class TrainIsland:
                     if "state" in skill.preconditions
                     else all(self._transfer_features(senses, skill.action).get(key) == value
                              for key, value in skill.preconditions.items()))]
-        chosen = (inherited[0].action if inherited
-                  else self.core.act_exploratory(state, actions, exploration_weight=.65))
+        probe = (self.core.choose_experimental_action(
+                    experiment_id, state, actions, safe_actions, max_experiment_risk)
+                 if experiment_id is not None else None)
+        if probe is not None:
+            chosen = probe["action"]
+            self._pending_experiment = (experiment_id, probe["assignment"]["index"])
+        else:
+            self._pending_experiment = None
+            chosen = (inherited[0].action if inherited
+                      else self.core.act_exploratory(state, actions, exploration_weight=.65))
         self.previous_state = state
         self.before = senses
         self.last_action = chosen
@@ -570,6 +586,15 @@ class TrainIsland:
         rng = random.Random(f"{self.seed}:{tuple(things)}:{target}:{left}")
         return max(options, key=lambda op: (not self.inducer.tried(op[0], tuple(things[i] for i in op[1:])),
                                             rng.random()))
+
+    def design_experiment(self, question, hypothesis, control, treatment,
+                          success_metric="success"):
+        """Preregister a test; actual execution still requires explicit safe-action ratings."""
+        hypothesis_record = self.core.hypotheses.propose(hypothesis)
+        experiment = self.core.experiments.design(
+            question, hypothesis_record.id, control, treatment, success_metric)
+        self.core.experiments.preregister(experiment.id)
+        return experiment.id
 
     def save_checkpoint(self, path, metadata=None):
         from .checkpoint import save_island_checkpoint
