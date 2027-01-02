@@ -103,18 +103,17 @@ class ExperimentEngine:
     def assign_safe(self, eid, context, legal_actions, safe_actions, max_risk=0.05):
         """Assign only if both preregistered arms are legal and explicitly below the risk limit.
 
-        safe_actions is a mapping from action to an environment-supplied risk score in [0, 1].
-        An iterable is also accepted and means the caller has explicitly certified those actions
-        as safe (risk 0). If either arm is missing or too risky, no assignment is made.
+        safe_actions must map each action to an environment-supplied risk score in [0, 1].
+        Missing or non-mapping safety declarations fail closed. If either arm is missing
+        or too risky, no assignment is made.
         """
         if not 0 <= max_risk <= 1:
             raise ValueError("max_risk must be in [0, 1]")
         e = self.items[eid]
-        if safe_actions is None or legal_actions is None:
+        if not isinstance(safe_actions, dict) or legal_actions is None:
             return None
         legal = set(legal_actions)
-        risks = (dict(safe_actions) if isinstance(safe_actions, dict)
-                 else {action: 0.0 for action in safe_actions})
+        risks = safe_actions
         for action in (e.control, e.treatment):
             risk = risks.get(action)
             if action not in legal or risk is None or not isinstance(risk, (int, float)):
