@@ -128,8 +128,12 @@ class LineageStore:
             for key, value in policy.items():
                 policy_values.setdefault(key, []).append(value)
         merged_policy = {key: sum(values)/len(values) for key, values in policy_values.items()}
-        learner.q.clear()
-        learner.import_policy(merged_policy)
+        # Preserve child-local policy values while filling entries from parent consensus.
+        for key, value in merged_policy.items():
+            if not isinstance(key, str) or "\\t" not in key:
+                raise ValueError("invalid merged lineage policy key")
+            state, action = key.split("\\t", 1)
+            learner.q.setdefault((state, action), value)
 
         merged_skills = {}
         conflicts = []
