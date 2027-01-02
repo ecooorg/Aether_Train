@@ -153,3 +153,21 @@ def test_forgetful_arm_resets_train_learning_and_world_memory_each_day():
     assert not agent.inducer.samples
     assert (1, 1) not in agent.visited
     assert "smelt" not in agent.acts
+
+
+def test_island_adapter_uses_only_replicated_legal_transferable_skill():
+    from aether_core.skills import SkillLibrary
+
+    senses = run.w.Island(7).senses()
+    source_agent = TrainIsland(7)
+    state = source_agent._flat_state(senses)
+    action = source_agent._candidates(senses)[0]
+    library = SkillLibrary()
+    for index in range(6):
+        library.record("portable-opening", {"state": state}, action,
+                       {"reward": 1.0}, True, f"proof-{index}",
+                       evidence_domain="source-a" if index < 3 else "source-b")
+    assert library.promote("portable-opening", min_attempts=5)["promoted"]
+
+    target = TrainIsland(8, transfer_skills=library)
+    assert target.act(senses) == action
