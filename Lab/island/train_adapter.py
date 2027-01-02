@@ -173,7 +173,7 @@ class TrainIsland:
     acts = tuple(VERBS)
 
     def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
-                 goals: str = "own", rote: bool = False, transfer_skills=None):
+                 goals: str = "own", rote: bool = False, transfer_skills=None,\n                 transfer_domain: str = "near"):
         self.seed = int(seed)
         self.rng = random.Random(f"train-island:{seed}")
         self.exam_rng = random.Random(f"train-island-exam:{seed}")
@@ -232,7 +232,7 @@ class TrainIsland:
         evidence_id = f"island:{self.seed}:{before.get('step', self._update_number)}:{action!r}"
         self.transfer_skills.record(
             name, features, action, {"utility": "positive-reward"},
-            reward > 0, evidence_id, evidence_domain=f"island-seed:{self.seed}")
+            reward > 0, evidence_id, evidence_domain=self.transfer_domain)
         # Promotion is automatic but deliberately conservative: repeated success on
         # at least two independent seeds is required before another island can import it.
         self.transfer_skills.promote(
