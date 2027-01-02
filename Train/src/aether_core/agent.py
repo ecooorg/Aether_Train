@@ -76,6 +76,9 @@ class TrainAgent:
 
     def decide(self,actions): return self.planner.choose(actions)
 
+    def plan(self, initial_state, actions_fn, transition_fn, goal_fn, **kwargs):
+        return self.planner.search(initial_state, actions_fn, transition_fn, goal_fn, **kwargs)
+
     def choose_experimental_action(self, experiment_id, context, legal_actions,
                                    safe_actions, max_risk=0.05):
         """Return a randomized action only when both arms are explicitly safe and legal."""
