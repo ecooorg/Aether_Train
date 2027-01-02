@@ -221,7 +221,7 @@ def test_safe_experiments_require_both_arms_to_be_legal_and_low_risk():
     assert report["difference"] == 1.0
 
 
-def test_risk_bounded_beam_planner_finds_multi_step_safe_route():
+def test_risk_bounded_beam_planner_finds_and_resumes_multi_step_safe_route(tmp_path):
     agent = TrainAgent(seed=101)
     graph = {
         ("start", "risky"): {"next_state": "goal", "reward": 5.0, "risk": 0.8},
@@ -238,3 +238,12 @@ def test_risk_bounded_beam_planner_finds_multi_step_safe_route():
     assert plan["actions"] == ["safe", "finish"]
     assert plan["risk"] <= 0.2
     assert plan["depth"] == 2
+    checkpoint = tmp_path / "active-plan.json"
+    agent.save_checkpoint(checkpoint)
+    restored = TrainAgent(seed=101)
+    restored.load_checkpoint(checkpoint)
+    assert restored.next_planned_action("start", actions["start"]) == "safe"
+    assert restored.advance_plan("middle")
+    assert restored.next_planned_action("middle", actions["middle"]) == "finish"
+    assert restored.advance_plan("goal")
+    assert restored.active_plan == []
