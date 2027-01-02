@@ -33,3 +33,17 @@ python -m pip install -e ../Train
 python -m pip install -e ".[test]"
 pytest -q
 ```
+
+
+## Cross-world skill-transfer experiment
+
+The Train adapter can optionally share an evidence-gated `SkillLibrary` across sequential lives. Near, far and late runners identify their actual world class; repeated seeds in one world do not satisfy the cross-world promotion gate. Daily keep/rollback snapshots preserve the shared library reference instead of silently copying it.
+
+Run a paired transfer experiment from two source worlds into held-out late-world seeds:
+
+```bash
+cd Lab
+python -m island.transfer_trial --source-seeds 1001-1008 --target-seeds 2001-2016 --days 7 --out results/train-transfer.json
+```
+
+The runner first measures a no-transfer baseline on the target seeds, then trains a shared library on near and far source lives, and finally evaluates transfer on the same target seeds. It retains raw life records, the exported skill library, promoted-skill names and paired late-score deltas. This is a Train-only transfer ablation, not a Train-vs-Aether result; the unchanged paired Aether comparison remains a separate evaluation.
