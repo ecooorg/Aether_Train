@@ -1,5 +1,5 @@
 from math import isfinite
-from .models import Observation,Prediction
+from .models import canonical, Observation,Prediction
 from .memory import EpisodicMemory,SemanticMemory
 from .cognition import WorldModel,HypothesisEngine,StrategicPlanner
 from .metacognition import SelfModel,ExperimentEngine
@@ -94,7 +94,7 @@ class TrainAgent:
         if not self.active_plan:
             return None
         if (self.plan_index >= len(self.active_plan)
-                or state != self.plan_states[self.plan_index]):
+                or canonical(state) != canonical(self.plan_states[self.plan_index])):
             self.clear_plan()
             return None
         action = self.active_plan[self.plan_index]
@@ -106,7 +106,7 @@ class TrainAgent:
     def advance_plan(self, next_state):
         if not self.active_plan:
             return False
-        if next_state != self.plan_states[self.plan_index + 1]:
+        if canonical(next_state) != canonical(self.plan_states[self.plan_index + 1]):
             self.clear_plan()
             return False
         self.plan_index += 1
