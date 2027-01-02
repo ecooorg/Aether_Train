@@ -52,3 +52,10 @@ The runner first measures no-transfer Train and pinned Aether baselines on the t
 ### Durable Train island checkpoints
 
 `TrainIsland.save_checkpoint(path, metadata)` and `load_checkpoint(path)` preserve the core Train checkpoint plus adapter-specific state: transition-inducer samples, discovered map/noise state, inventory and pending work, action history, exploration RNG streams, movement-cost estimates, and the optional shared transfer library. The envelope is atomic and checksummed. Resume requires constructing the adapter with the same seed; loading validates the envelope and the core checkpoint before replacing live state. The format is research persistence, not encrypted storage.
+
+
+## Preregistered safe experiments
+
+`TrainIsland.design_experiment(...)` creates a hypothesis-linked, preregistered control/treatment comparison. A probe is executed only when both arms are currently legal and the caller supplies a `safe_actions` mapping that rates both below `max_experiment_risk` (default 0.05). The adapter randomizes assignments within the recorded context and records the outcome on the next observation; the assignment is included in the island checkpoint. If either arm is illegal, unclassified or too risky, Train falls back to its normal policy and records no experimental assignment.
+
+The safety rating is supplied by the environment or experiment harness. Train does not yet possess an autonomous, validated hazard model, so this gate must not be described as an independent guarantee of physical safety.
