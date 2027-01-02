@@ -46,7 +46,7 @@ cd Lab
 python -m island.transfer_trial --source-seeds 1001-1008 --target-seeds 2001-2016 --days 7 --out results/train-transfer.json
 ```
 
-The runner first measures a no-transfer baseline on the target seeds, then trains shared skill and transition-rule libraries on near and far source lives, and finally evaluates transfer on the same target seeds. It retains raw life records, the exported skill library, promoted-skill names, exported transition rules and paired late-score deltas. A transition rule is used only when the same exact input/output mapping is consistent in at least two source world types; contradictory evidence in the target world vetoes transfer. This is a Train-only transfer ablation, not a Train-vs-Aether result; the unchanged paired Aether comparison remains a separate evaluation.
+The runner first measures no-transfer Train and pinned Aether baselines on the target seeds, then trains shared skill and transition-rule libraries on near and far source lives, and finally evaluates transfer on the same target seeds. It retains raw life records, the exported libraries, promoted-skill names, transition rules and paired late-score deltas against both baselines. A transition rule is used only when the same exact input/output mapping is consistent in at least two source world types; contradictory evidence in the target world vetoes transfer. This is a paired late-world comparison, not yet a full three-world Train-vs-Aether comparison.
 
 
 ### Durable Train island checkpoints
