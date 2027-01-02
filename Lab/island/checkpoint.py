@@ -72,7 +72,14 @@ def _adapter_state(agent):
         "changed": agent.changed,
         "visited": agent.visited,
         "blocked": agent.blocked,
+        "blocked_at": agent.blocked_at,
         "seen": agent.seen,
+        "flicker": dict(agent.flicker),
+        "aim": agent.aim,
+        "food": agent.food,
+        "eaten": agent.eaten,
+        "slips": agent.slips,
+        "moves": agent.moves,
         "cell_history": dict(agent.cell_history),
         "noise_cells": agent.noise_cells,
         "pending": agent.pending,
@@ -229,7 +236,16 @@ def load_island_checkpoint(agent, path):
     agent.changed = bool(state.pop("changed"))
     agent.visited = set(state.pop("visited"))
     agent.blocked = set(state.pop("blocked"))
+    agent.blocked_at = state.pop("blocked_at", {})
     agent.seen = state.pop("seen")
+    agent.flicker = defaultdict(int, state.pop("flicker", {}))
+    agent.aim = state.pop("aim", None)
+    agent.food = state.pop("food", {})
+    agent.eaten = state.pop("eaten", None)
+    agent.slips = list(state.pop("slips", [0] * w.SLOTS))
+    agent.moves = int(state.pop("moves", 0))
+    if len(agent.slips) != w.SLOTS:
+        raise ValueError("Invalid body-slip checkpoint state")
     agent.cell_history = defaultdict(set, state.pop("cell_history"))
     agent.noise_cells = set(state.pop("noise_cells"))
     agent.pending = state.pop("pending")
