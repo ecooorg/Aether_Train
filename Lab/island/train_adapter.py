@@ -547,11 +547,19 @@ class TrainIsland:
                                             rng.random()))
 
     def keep(self):
-        return deepcopy(self.__dict__)
+        # The shared transfer library belongs to the experiment, not to one life snapshot.
+        state = deepcopy({key: value for key, value in self.__dict__.items()
+                          if key != "transfer_skills"})
+        state["__shared_transfer_skills_ref__"] = self.transfer_skills
+        return state
 
     def restore(self, kept):
+        shared_library = kept.get("__shared_transfer_skills_ref__", self.transfer_skills)
+        state = deepcopy({key: value for key, value in kept.items()
+                          if key != "__shared_transfer_skills_ref__"})
+        state["transfer_skills"] = shared_library
         self.__dict__.clear()
-        self.__dict__.update(deepcopy(kept))
+        self.__dict__.update(state)
 
     def harm(self, rng):
         self.inducer.corrupt(rng)
