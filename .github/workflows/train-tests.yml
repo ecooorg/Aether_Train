@@ -37,14 +37,44 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e "./Train[dev]"
           python -m pip install -e "./Lab[test]"
+      # Keep one runner, but collect every suite's result before failing the job.
       - name: Run Train unit and integration tests
+        id: train_tests
+        continue-on-error: true
         run: pytest -q Train/tests
       - name: Run Lab tests
+        id: lab_tests
+        continue-on-error: true
         working-directory: Lab
         run: pytest -q
-      - name: Smoke-test both island adapters and transfer
+      - name: Smoke-test Train adapter
+        id: train_smoke
+        continue-on-error: true
         working-directory: Lab
+        run: python -m island.trial --learners train --lives learner.none --seeds 1001 --days 1 --out /tmp/train-smoke.json
+      - name: Smoke-test Aether adapter
+        id: aether_smoke
+        continue-on-error: true
+        working-directory: Lab
+        run: python -m island.trial --learners aether --lives learner.none --seeds 1001 --days 1 --out /tmp/aether-smoke.json
+      - name: Smoke-test transfer
+        id: transfer_smoke
+        continue-on-error: true
+        working-directory: Lab
+        run: python -m island.transfer_trial --source-seeds 1001 --target-seeds 2001 --days 1 --out /tmp/transfer-smoke.json
+      - name: Fail if any test suite or smoke test failed
+        if: always()
+        env:
+          TRAIN_TESTS: ${{ steps.train_tests.outcome }}
+          LAB_TESTS: ${{ steps.lab_tests.outcome }}
+          TRAIN_SMOKE: ${{ steps.train_smoke.outcome }}
+          AETHER_SMOKE: ${{ steps.aether_smoke.outcome }}
+          TRANSFER_SMOKE: ${{ steps.transfer_smoke.outcome }}
         run: |
-          python -m island.trial --learners train --lives learner.none --seeds 1001 --days 1 --out /tmp/train-smoke.json
-          python -m island.trial --learners aether --lives learner.none --seeds 1001 --days 1 --out /tmp/aether-smoke.json
-          python -m island.transfer_trial --source-seeds 1001 --target-seeds 2001 --days 1 --out /tmp/transfer-smoke.json
+          printf 'Train tests: %s\\nLab tests: %s\\nTrain smoke: %s\\nAether smoke: %s\\nTransfer smoke: %s\\n' \\
+            "$TRAIN_TESTS" "$LAB_TESTS" "$TRAIN_SMOKE" "$AETHER_SMOKE" "$TRANSFER_SMOKE"
+          test "$TRAIN_TESTS" = success &&
+          test "$LAB_TESTS" = success &&
+          test "$TRAIN_SMOKE" = success &&
+          test "$AETHER_SMOKE" = success &&
+          test "$TRANSFER_SMOKE" = success
