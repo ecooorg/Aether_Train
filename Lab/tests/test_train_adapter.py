@@ -180,15 +180,15 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
     senses = run.w.Island(41).senses()
     source = TrainIsland(41, transfer_skills=library)
     action = source._candidates(senses)[0]
-    for _ in range(5):
-        source._record_transfer_evidence(action, 1.0, senses)
+    for step in range(1, 6):
+        source._record_transfer_evidence(action, 1.0, senses | {"step": step})
     skill = next(iter(library.skills.values()))
     assert skill.scope == "local"
     assert len(skill.evidence_domains) == 1
 
     second = TrainIsland(42, transfer_skills=library)
-    for _ in range(5):
-        second._record_transfer_evidence(action, 1.0, senses)
+    for step in range(1, 6):
+        second._record_transfer_evidence(action, 1.0, senses | {"step": step})
     skill = next(iter(library.skills.values()))
     assert skill.scope == "global"
     assert skill.attempts == 10
