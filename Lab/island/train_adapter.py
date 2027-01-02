@@ -561,6 +561,12 @@ class TrainIsland:
         held = {bag[i] for i in occupied}
 
         if len(occupied) < w.SLOTS:
+            for cell, label in self.seen.items():
+                if not label or label[0] != "crop":
+                    continue
+                for direction, (dx, dy) in DIRECTIONS:
+                    if (senses["at"][0] + dx, senses["at"][1] + dy) == cell:
+                        actions.append(("take", direction))
             for _distance, cell in self._visible_items(senses):
                 for direction, (dx, dy) in DIRECTIONS:
                     if (senses["at"][0] + dx, senses["at"][1] + dy) == cell:
