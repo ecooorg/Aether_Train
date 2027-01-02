@@ -1,5 +1,6 @@
 """World model, hypothesis engine and transparent risk-aware planner."""
 from collections import defaultdict
+import math
 from .models import Hypothesis, canonical
 
 class WorldModel:
