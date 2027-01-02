@@ -14,7 +14,7 @@ import random
 from aether_core import Observation, TrainAgent
 from . import world as w
 from .bench import operations, plan
-from .physics import TWO_HANDED, VERBS, Thing
+from .physics import COOKED, FIRED, TWO_HANDED, VERBS, Thing
 
 DIRECTIONS = tuple(w.DIRS.items())
 PLACE_LABELS = {"shelter", "spring", "pond", "soil", "gate", "gate open", "basin",
@@ -191,7 +191,14 @@ class TrainIsland:
         self.changed = False
         self.visited = set()
         self.blocked = set()
+        self.blocked_at = {}
         self.seen = {}
+        self.flicker = defaultdict(int)
+        self.aim = None
+        self.food = {}
+        self.eaten = None
+        self.slips = [0] * w.SLOTS
+        self.moves = 0
         self.cell_history = defaultdict(set)
         self.noise_cells = set()
         self.pending = {}
