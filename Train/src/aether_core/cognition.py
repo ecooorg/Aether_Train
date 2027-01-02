@@ -63,7 +63,8 @@ class StrategicPlanner:
                     if (not all(map(math.isfinite, (reward, information, risk, cost, certainty)))
                             or not 0 <= risk <= 1 or not 0 <= certainty <= 1 or cost < 0):
                         continue
-                    total_risk = 1 - (1 - cumulative_risk) * (1 - risk)
+                    # Union bound is conservative when step risks may be dependent.
+                    total_risk = min(1.0, cumulative_risk + risk)
                     if total_risk > max_risk:
                         continue
                     total_cost = cumulative_cost + cost
