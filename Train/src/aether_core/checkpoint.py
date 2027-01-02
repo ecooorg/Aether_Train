@@ -65,9 +65,11 @@ def save_agent_checkpoint(agent, path, metadata=None):
             {"question": e.question, "hypothesis_id": e.hypothesis_id,
              "control": e.control, "treatment": e.treatment,
              "success_metric": e.success_metric, "preregistered": e.preregistered,
-             "id": e.id, "outcomes": list(e.outcomes)}
+             "id": e.id, "outcomes": list(e.outcomes),
+             "assignments": list(e.assignments)}
             for e in agent.experiments.items.values()
         ],
+        "experiment_rng_state": agent.experiments.rng.getstate(),
         "counters": {"episodes_run": agent.episodes_run,
                     "learning_steps": agent.learning_steps},
     }
@@ -187,6 +189,8 @@ def load_agent_checkpoint(agent, path):
         for row in body.get("self_model", [])
     ]
     agent.experiments.items = {e.id: e for e in parsed_experiments}
+    if "experiment_rng_state" in body:
+        agent.experiments.rng.setstate(_tuplify(body["experiment_rng_state"]))
 
     counters = body.get("counters", {})
     agent.episodes_run = int(counters.get("episodes_run", 0))
