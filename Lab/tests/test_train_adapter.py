@@ -535,3 +535,16 @@ def test_train_goal_memory_flicker_detection_and_temporary_blocked_cells():
     expected = agent._navigate_adjacent(visible, target)
     assert expected is not None
     assert agent._candidates(visible) == [expected]
+
+
+def test_noise_guard_toggle_controls_flickering_item_filter():
+    cell = (4, 4)
+    senses = run.w.Island(146).senses() | {
+        "seen": {cell: ("thing", Thing(1, 2, 3))}
+    }
+    guarded = TrainIsland(146, noise_guard=True)
+    guarded.noise_cells.add(cell)
+    assert (abs(cell[0] - senses["at"][0]) + abs(cell[1] - senses["at"][1]), cell) not in guarded._visible_items(senses)
+    unguarded = TrainIsland(147, noise_guard=False)
+    unguarded.noise_cells.add(cell)
+    assert any(found == cell for _, found in unguarded._visible_items(senses))
