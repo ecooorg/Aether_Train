@@ -1,6 +1,6 @@
 # Train — standalone learning agent
 
-Train is an independent, auditable research agent. It learns from environment feedback, maintains hash-chained episodic memory, tracks hypotheses and skills, and supports guarded numeric policy research.
+Train is an independent, auditable research agent. It learns from environment feedback, maintains hash-chained episodic memory, tracks hypotheses and skills, supports preregistered risk-gated experiments, and provides risk-bounded beam search with checkpointed plan execution. Portable skills require replicated evidence and explicit promotion.
 
 ## Install and run
 
