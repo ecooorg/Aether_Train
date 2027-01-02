@@ -294,6 +294,7 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
     source.moves = 30
     source.blocked.add((7, 7))
     source.blocked_at[(7, 7)] = 20
+    source.special_visited.add(("gate", Thing(2, 1, 0)))
 
     path = tmp_path / "island-state.json"
     source.save_checkpoint(path, {"world": "Island", "seed": 77})
@@ -309,6 +310,7 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
     assert restored.slips[0] == 1
     assert restored.moves == 30
     assert restored.blocked_at[(7, 7)] == 20
+    assert ("gate", Thing(2, 1, 0)) in restored.special_visited
     assert "checkpoint-skill" in library.skills
     assert rules.predict("wet", (Thing(0, 0, 0),)) is None
     assert restored.inducer.predict("wet", (Thing(4, 3, 0),))[0] == (Thing(4, 3, 6),)
