@@ -355,9 +355,16 @@ class TrainIsland:
 
     def _update_senses(self, senses):
         for cell, label in senses.get("seen", {}).items():
+            old = self.seen.get(cell)
+            if label is None:
+                self.seen.pop(cell, None)
+                continue
             self.cell_history[cell].add(repr(label))
-            if len(self.cell_history[cell]) >= 5 and all(label[0] == "thing" for label in [senses["seen"].get(cell, ())]):
-                self.noise_cells.add(cell)
+            if (old and old[0] == "thing" and label[0] == "thing"
+                    and old[1] != label[1]):
+                self.flicker[cell] += 1
+                if self.flicker[cell] >= 3:
+                    self.noise_cells.add(cell)
             self.seen[cell] = label
         self.visited.add(senses["at"])
         for name, _how in senses.get("offers", ()):
@@ -369,16 +376,23 @@ class TrainIsland:
             self._move_costs[direction].append(cost)
             baseline = self._baseline_cost.get(direction)
             if baseline is None and len(self._move_costs[direction]) >= 20:
-                self._baseline_cost[direction] = sorted(self._move_costs[direction])[len(self._move_costs[direction]) // 2]
-            elif baseline is not None and cost > baseline * 8 + .4:
+                self._baseline_cost[direction] = sorted(self._move_costs[direction])[
+                    len(self._move_costs[direction]) // 2]
+            elif baseline is not None and cost > baseline * 3 + .5:
                 self.changed = True
         if self.last_action and self.before and senses.get("event") != "collapsed":
-            touched = set(self.last_action[1:]) if self.last_action[0] in self.acts else set()
+            touched = (set(self.last_action[1:]) if self.last_action[0] in self.acts else set())
             if self.last_action[0] in ("put", "plant", "eat"):
                 touched = {self.last_action[1]}
             for slot, (old, new) in enumerate(zip(self.before["bag"], senses["bag"], strict=True)):
                 if old is not None and new is None and slot not in touched:
-                    self.changed = True
+                    self.slips[slot] += 1
+                    if self.slips[slot] >= 2:
+                        self.changed = True
+        for cell, since in list(self.blocked_at.items()):
+            if self.moves - since >= 400:
+                self.blocked.discard(cell)
+                self.blocked_at.pop(cell, None)
 
     def _path(self, start, target):
         if start == target:
