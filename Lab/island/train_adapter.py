@@ -721,28 +721,13 @@ class TrainIsland:
 
     def act(self, senses, experiment_id=None, safe_actions=None, max_experiment_risk=0.05):
         if not self.memory and senses["day"] != self.day:
+            # Forget learned models and food effects, but retain the world map,
+            # navigation history and body-change observations as Aether's forgetful control does.
             self.core = TrainAgent(seed=self.seed + senses["day"])
             self.inducer = TransitionInducer()
-            self.visited.clear()
-            self.blocked.clear()
-            self.blocked_at.clear()
-            self.seen.clear()
-            self.cell_history.clear()
-            self.noise_cells.clear()
-            self.flicker.clear()
-            self.pending.clear()
-            self.special_visited.clear()
             self.food.clear()
             self.eaten = None
-            self.aim = None
-            self.slips = [0] * w.SLOTS
-            self.moves = 0
-            self.acts = tuple(VERBS)
-            self.previous_state = None
-            self.last_action = None
-            self.before = None
-            self._move_costs = defaultdict(lambda: deque(maxlen=30))
-            self._baseline_cost.clear()
+            self.previous_state = self._flat_state(self.before) if self.before is not None else None
             self._pending_experiment = None
         self.day = senses["day"]
         self._reward_transition(senses)
