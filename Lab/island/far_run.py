@@ -98,7 +98,12 @@ def make(arm: str, seed: int, island: FarIsland, learner: str):
         return FarTold(seed, island.laws)
     own = seed + COPY if arm == "copy" else seed
     goals = "chance" if arm == "aimless" else "own"
-    return raised_by(learner)(own, memory=arm != "forgetful", noise_guard=True, goals=goals, rote=arm == "rote")
+    factory = raised_by(learner)
+    options = {"memory": arm != "forgetful", "noise_guard": True,
+               "goals": goals, "rote": arm == "rote"}
+    if learner == "train":
+        options["transfer_domain"] = type(island).__name__
+    return factory(own, **options)
 
 
 def old_tasks(agent, island: FarIsland, seed: int) -> float:
