@@ -235,3 +235,35 @@ def test_promoted_skill_keeps_global_scope_when_more_evidence_arrives():
     library.record("portable", {"x": 1}, "act", {"y": 2}, True, "e-5")
     assert library.skills["portable"].scope == "global"
     assert library.skills["portable"].attempts == 6
+
+
+def test_checkpoint_migrates_legacy_schema_one(tmp_path):
+    import json
+    from hashlib import sha256
+    from aether_core.models import canonical
+
+    source = TrainAgent(seed=5)
+    source.learn("legacy-state", "legacy-action", 1.0, done=True)
+    path = tmp_path / "legacy.json"
+    source.save_checkpoint(path)
+    envelope = json.loads(path.read_text())
+    body = envelope["record"]
+    body["schema_version"] = 1
+    for key in ("world", "beliefs", "hypotheses", "semantic", "self_model",
+                "experiment_rng_state"):
+        body.pop(key, None)
+    for row in body.get("experiments", []):
+        row.pop("assignments", None)
+    for row in body.get("skills", []):
+        row.pop("scope", None)
+        row.pop("domain", None)
+        row.pop("evidence_domains", None)
+    envelope["digest"] = sha256(canonical(body).encode()).hexdigest()
+    path.write_text(json.dumps(envelope))
+
+    restored = TrainAgent(seed=99)
+    result = restored.load_checkpoint(path)
+    assert result["loaded"]
+    assert restored.learner.export_policy() == source.learner.export_policy()
+    assert restored.skills.export()[0]["scope"] == "local"
+    assert restored.beliefs.prior == 1.0
