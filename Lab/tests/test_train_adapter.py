@@ -426,3 +426,22 @@ def test_strong_local_q_preference_can_veto_a_transferred_skill():
     target.core.learner.q[(state_key, ("heat", 0))] = 10.0
     target.core.learner.q[(state_key, action)] = 0.0
     assert target.act(senses) == ("heat", 0)
+
+
+def test_target_local_transition_observation_vetoes_frozen_transferred_rule():
+    from island.rule_transfer import RuleLibrary
+
+    source = Thing(0, 0, 0)
+    shared_output = Thing(0, 0, 6)
+    local_output = Thing(0, 0, 7)
+    library = RuleLibrary()
+    for domain in ("Island", "FarIsland"):
+        for index in range(3):
+            library.record("wet", (source,), (shared_output,), domain,
+                           f"{domain}-{index}")
+    target = TrainIsland(131, transfer_rules=library,
+                         transfer_domain="LateIsland", transfer_read_only=True)
+    target.inducer.record("wet", (source,), (local_output,))
+    predicted, _, _, confidence = target._apply("wet", source)
+    assert predicted == local_output
+    assert confidence > 0
