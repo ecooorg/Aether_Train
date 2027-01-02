@@ -52,9 +52,9 @@ This is an experiment-design primitive, not yet an island-level causal result. T
 
 ## Cross-domain skill transfer (implemented primitive and adapter hook)
 
-A skill starts local. The only supported promotion path requires both an attempt/success threshold and evidence from at least two distinct `evidence_domain` values. The island adapter tags experience with its source seed, accepts an optional `transfer_skills` library, and checks legal actions and exact learned preconditions before using a transferred action. Checkpoints and lineage snapshots retain source-domain evidence; multi-parent merges conservatively demote a skill if portability or target-domain metadata disagree.
+A skill starts local. The only supported promotion path requires both an attempt/success threshold and evidence from at least two distinct source world types in `evidence_domain`. The island adapter extracts a small world-agnostic context (`night`, occupied inventory slots and strength band), tags evidence with the source world type, accepts an optional `transfer_skills` library, and checks both context compatibility and legal actions before using a transferred action. Checkpoints and lineage snapshots retain source-world evidence; multi-parent merges conservatively demote a skill if portability or target-domain metadata disagree.
 
-The current state precondition remains exact. This is deliberately conservative but limits zero-shot reuse when coordinates, day, inventory or other state features differ. A learned world-invariant abstraction and cross-island held-out evaluation are still required before claiming robust transfer.
+The current transfer abstraction is intentionally small and omits many state variables. This permits cross-world matching but risks aliasing states; legality checks and a minimum evidence threshold reduce, but do not eliminate, negative transfer. A learned world-invariant abstraction and cross-island held-out evaluation are still required before claiming robust transfer.
 
 
 ## Checkpoint boundary
