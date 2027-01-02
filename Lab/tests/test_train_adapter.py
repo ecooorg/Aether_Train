@@ -286,6 +286,14 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
     next_senses = source_world.step(first_action)
     source.inducer.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),))
     source.core.learner.q[("checkpoint-probe", "act")] = 0.75
+    source.food[(1, 2)] = (8, 0)
+    source.eaten = (12, (1, 2))
+    source.aim = ((5, 6), 40)
+    source.flicker[(4, 4)] = 2
+    source.slips[0] = 1
+    source.moves = 30
+    source.blocked.add((7, 7))
+    source.blocked_at[(7, 7)] = 20
 
     path = tmp_path / "island-state.json"
     source.save_checkpoint(path, {"world": "Island", "seed": 77})
@@ -294,6 +302,13 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
     assert report["loaded"]
     assert restored.transfer_skills is library
     assert restored.transfer_rules is rules
+    assert restored.food[(1, 2)] == (8, 0)
+    assert restored.eaten == (12, (1, 2))
+    assert restored.aim == ((5, 6), 40)
+    assert restored.flicker[(4, 4)] == 2
+    assert restored.slips[0] == 1
+    assert restored.moves == 30
+    assert restored.blocked_at[(7, 7)] == 20
     assert "checkpoint-skill" in library.skills
     assert rules.predict("wet", (Thing(0, 0, 0),)) is None
     assert restored.inducer.predict("wet", (Thing(4, 3, 0),))[0] == (Thing(4, 3, 6),)
