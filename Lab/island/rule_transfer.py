@@ -25,6 +25,7 @@ class RuleLibrary:
         outputs = tuple(outputs)
         if not inputs or any(item is None for item in inputs):
             return False
+        evidence_id = str(evidence_id)
         key = (str(verb), _thing_signature(inputs))
         rule = self.rules.setdefault(key, {
             "domains": defaultdict(lambda: {"trials": 0, "outcomes": {}}),
@@ -32,7 +33,7 @@ class RuleLibrary:
         })
         if evidence_id in rule["evidence_ids"]:
             return False
-        rule["evidence_ids"].add(str(evidence_id))
+        rule["evidence_ids"].add(evidence_id)
         row = rule["domains"][str(domain)]
         signature = canonical(_thing_signature(outputs))
         outcome = row["outcomes"].setdefault(signature, {
@@ -69,8 +70,8 @@ class RuleLibrary:
             if local["trials"] >= min_trials:
                 local_signature, local_outcome = max(
                     local["outcomes"].items(), key=lambda pair: pair[1]["count"])
-                if (local_outcome["count"] / local["trials"] >= min_consistency
-                        and local_signature not in signatures):
+                if (local_outcome["count"] / local["trials"] < min_consistency
+                        or local_signature not in signatures):
                     return None
         output_signature = eligible[0][2]["outputs"]
         confidence = min(row[3] for row in eligible)
