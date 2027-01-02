@@ -168,8 +168,7 @@ class ExperimentEngine:
             if arm not in groups or "outcome" not in row:
                 continue
             value = row["outcome"].get(e.success_metric)
-            if (not isinstance(value, (int, float)) or isinstance(value, bool)
-                    or not math.isfinite(value)):
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
                 continue
             value = float(value)
             groups[arm].append(value)
