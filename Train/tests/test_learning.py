@@ -267,3 +267,14 @@ def test_checkpoint_migrates_legacy_schema_one(tmp_path):
     assert restored.learner.export_policy() == source.learner.export_policy()
     assert restored.skills.export()[0]["scope"] == "local"
     assert restored.beliefs.prior == 1.0
+
+
+def test_skill_evidence_id_is_idempotent():
+    library = SkillLibrary()
+    first = library.record("skill", {"x": 1}, "act", {"y": 2},
+                           True, "same-evidence", evidence_domain="seed-1")
+    retry = library.record("skill", {"x": 1}, "act", {"y": 2},
+                           False, "same-evidence", evidence_domain="seed-2")
+    assert retry is first
+    assert first.attempts == 1 and first.successes == 1
+    assert first.evidence_domains == ["seed-1"]
