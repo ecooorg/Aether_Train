@@ -70,11 +70,11 @@ jobs:
           TRAIN_SMOKE: ${{ steps.train_smoke.outcome }}
           AETHER_SMOKE: ${{ steps.aether_smoke.outcome }}
           TRANSFER_SMOKE: ${{ steps.transfer_smoke.outcome }}
+        shell: bash
         run: |
-          printf 'Train tests: %s\\nLab tests: %s\\nTrain smoke: %s\\nAether smoke: %s\\nTransfer smoke: %s\\n' \\
-            "$TRAIN_TESTS" "$LAB_TESTS" "$TRAIN_SMOKE" "$AETHER_SMOKE" "$TRANSFER_SMOKE"
-          test "$TRAIN_TESTS" = success &&
-          test "$LAB_TESTS" = success &&
-          test "$TRAIN_SMOKE" = success &&
-          test "$AETHER_SMOKE" = success &&
-          test "$TRANSFER_SMOKE" = success
+          printf '%s\n' "Train tests: $TRAIN_TESTS" "Lab tests: $LAB_TESTS" "Train smoke: $TRAIN_SMOKE" "Aether smoke: $AETHER_SMOKE" "Transfer smoke: $TRANSFER_SMOKE"
+          [[ "$TRAIN_TESTS" == "success" &&
+             "$LAB_TESTS" == "success" &&
+             "$TRAIN_SMOKE" == "success" &&
+             "$AETHER_SMOKE" == "success" &&
+             "$TRANSFER_SMOKE" == "success" ]]
