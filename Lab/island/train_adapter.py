@@ -202,6 +202,7 @@ class TrainIsland:
         self.cell_history = defaultdict(set)
         self.noise_cells = set()
         self.pending = {}
+        self.special_visited = set()
         self.last_action = None
         self.before = None
         self.previous_state = None
@@ -598,6 +599,30 @@ class TrainIsland:
                         actions.append(move)
                         break
 
+        if not actions and self.goals != "chance" and occupied:
+            # Try the island's special places once per carried item.
+            for place in ("gate", "basin", "soil"):
+                target = self._special_target(senses, {place})
+                if target is None:
+                    continue
+                for slot in occupied:
+                    key = (place, bag[slot])
+                    if key in self.special_visited:
+                        continue
+                    side = next((direction for direction, (dx, dy) in DIRECTIONS
+                                 if (senses["at"][0] + dx, senses["at"][1] + dy) == target), None)
+                    step = None if side else self._navigate_adjacent(senses, target)
+                    if side or not step:
+                        self.special_visited.add(key)
+                    if side:
+                        actions.append(("plant" if place == "soil" else "put", slot, side))
+                        break
+                    if step:
+                        actions.append(step)
+                        break
+                if actions:
+                    break
+
         if not actions and self.goals != "chance":
             # Hold one useful target long enough to reach it instead of oscillating between visible items.
             if self.aim is not None:
@@ -679,6 +704,7 @@ class TrainIsland:
             self.noise_cells.clear()
             self.flicker.clear()
             self.pending.clear()
+            self.special_visited.clear()
             self.food.clear()
             self.eaten = None
             self.aim = None
