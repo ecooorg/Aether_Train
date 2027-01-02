@@ -352,5 +352,5 @@ def test_transfer_trial_reports_deterministic_paired_uncertainty():
     assert first["wins"] == 2
     assert first["ties"] == 1
     assert first["losses"] == 1
-    assert first["mean_delta"] == 0.05
+    assert first["mean_delta"] == pytest.approx(0.05)
     assert len(first["bootstrap_95_interval"]) == 2
