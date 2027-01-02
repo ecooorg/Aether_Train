@@ -590,6 +590,8 @@ class TrainIsland:
     def design_experiment(self, question, hypothesis, control, treatment,
                           success_metric="success"):
         """Preregister a test; actual execution still requires explicit safe-action ratings."""
+        if success_metric not in ("success", "reward"):
+            raise ValueError("island experiments support success or reward metrics")
         hypothesis_record = self.core.hypotheses.propose(hypothesis)
         experiment = self.core.experiments.design(
             question, hypothesis_record.id, control, treatment, success_metric)
