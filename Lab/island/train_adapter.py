@@ -245,7 +245,7 @@ class TrainIsland:
             return
         features = self._transfer_features(before, action)
         name = f"island:{repr(sorted(features.items()))}:{action!r}"
-        evidence_id = f"island:{self.seed}:{before.get('step', self._update_number)}:{action!r}"
+        evidence_id = f"island:{self.transfer_domain}:{self.seed}:{before.get('step', self._update_number)}:{action!r}"
         self.transfer_skills.record(
             name, features, action, {"utility": "positive-reward"},
             reward > 0, evidence_id, evidence_domain=self.transfer_domain)
@@ -291,7 +291,7 @@ class TrainIsland:
                 if self.transfer_rules is not None:
                     self.transfer_rules.record(
                         action[0], inputs, outputs, self.transfer_domain,
-                        f"rule:{self.seed}:{senses.get('step', self._update_number)}:{action!r}")
+                        f"rule:{self.transfer_domain}:{self.seed}:{senses.get('step', self._update_number)}:{action!r}")
         if action[0] == "put" and len(action) == 3:
             dx, dy = w.DIRS[action[2]]
             place = (before["at"][0] + dx, before["at"][1] + dy)
