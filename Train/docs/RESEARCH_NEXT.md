@@ -55,3 +55,10 @@ This is an experiment-design primitive, not yet an island-level causal result. T
 A skill starts local. The only supported promotion path requires both an attempt/success threshold and evidence from at least two distinct `evidence_domain` values. The island adapter tags experience with its source seed, accepts an optional `transfer_skills` library, and checks legal actions and exact learned preconditions before using a transferred action. Checkpoints and lineage snapshots retain source-domain evidence; multi-parent merges conservatively demote a skill if portability or target-domain metadata disagree.
 
 The current state precondition remains exact. This is deliberately conservative but limits zero-shot reuse when coordinates, day, inventory or other state features differ. A learned world-invariant abstraction and cross-island held-out evaluation are still required before claiming robust transfer.
+
+
+## Checkpoint boundary
+
+Schema 2 also preserves the learner and experiment RNG streams, world observations, categorical beliefs, hypotheses, source-reliability evidence, confidence calibration, experiment assignments and portable-skill provenance. Schema 1 checkpoints are migrated on load with safe defaults for fields that did not previously exist.
+
+This still is not a byte-for-byte snapshot of every runtime object: distribution-shift detector windows, policy-population/evolution state, counterfactual evaluator internals, the island transition inducer, adapter navigation caches and the environment's own world state are not included. Exact whole-life resume therefore remains open work; the current API restores the agent's durable learning/reasoning core, not a running island simulation.
