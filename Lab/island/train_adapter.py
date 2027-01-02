@@ -213,6 +213,31 @@ class TrainIsland:
     def _action_names(self, actions):
         return [repr(action) for action in actions]
 
+    @staticmethod
+    def _transfer_features(senses):
+        """A deliberately small, world-agnostic context; legality is checked separately."""
+        occupied = sum(item is not None for item in senses["bag"])
+        return {
+            "night": bool(senses["night"]),
+            "occupied_slots": occupied,
+            "strength_band": min(3, int(senses["strength"] // 25)),
+        }
+
+    def _record_transfer_evidence(self, action, reward, before):
+        """Accumulate portable action evidence only when an explicit shared library is supplied."""
+        if self.transfer_skills is None or not isinstance(action, tuple):
+            return
+        features = self._transfer_features(before)
+        name = f"island:{repr(sorted(features.items()))}:{action!r}"
+        evidence_id = f"island:{self.seed}:{before.get('step', self._update_number)}:{action!r}"
+        self.transfer_skills.record(
+            name, features, action, {"utility": "positive-reward"},
+            reward > 0, evidence_id, evidence_domain=f"island-seed:{self.seed}")
+        # Promotion is automatic but deliberately conservative: repeated success on
+        # at least two independent seeds is required before another island can import it.
+        self.transfer_skills.promote(
+            name, min_attempts=10, min_success=.9, min_domains=2)
+
     def _reward_transition(self, senses):
         if self.last_action is None or self.before is None:
             return
@@ -277,6 +302,7 @@ class TrainIsland:
                                 evidence_domain=f"island-seed:{self.seed}")
             except (ValueError, TypeError):
                 pass
+        self._record_transfer_evidence(action, reward, before)
         self._update_number += 1
         self._record("island", "transition_feedback",
                      {"action": repr(action), "reward": reward, "step": senses["step"]},
@@ -473,9 +499,13 @@ class TrainIsland:
         # Survival and gathering have deterministic priority; Train's policy chooses among genuinely novel experiments.
         inherited = []
         if self.transfer_skills is not None:
+            features = self._transfer_features(senses)
             inherited = [skill for skill in self.transfer_skills.transferable(
                 legal_actions=actions, min_attempts=5, min_success=.8, min_domains=2)
-                if skill.preconditions.get("state") == state]
+                if (skill.preconditions.get("state") == state
+                    if "state" in skill.preconditions
+                    else all(features.get(key) == value
+                             for key, value in skill.preconditions.items()))]
         chosen = (inherited[0].action if inherited
                   else self.core.act_exploratory(state, actions, exploration_weight=.65))
         self.previous_state = state
