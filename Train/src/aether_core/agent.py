@@ -12,6 +12,14 @@ from .population import PolicyPopulation
 from .uncertainty import BeliefState,OutcomeTracker,DistributionShiftDetector
 from .checkpoint import save_agent_checkpoint, load_agent_checkpoint
 
+
+def _same_state(left, right):
+    try:
+        return canonical(left) == canonical(right)
+    except (TypeError, ValueError):
+        return repr(left) == repr(right)
+
+
 class TrainAgent:
     """Standalone Train agent; environment owns action execution."""
     def __init__(self,memory=None,seed=0):
@@ -94,7 +102,7 @@ class TrainAgent:
         if not self.active_plan:
             return None
         if (self.plan_index >= len(self.active_plan)
-                or canonical(state) != canonical(self.plan_states[self.plan_index])):
+                or not _same_state(state, self.plan_states[self.plan_index])):
             self.clear_plan()
             return None
         action = self.active_plan[self.plan_index]
@@ -106,7 +114,7 @@ class TrainAgent:
     def advance_plan(self, next_state):
         if not self.active_plan:
             return False
-        if canonical(next_state) != canonical(self.plan_states[self.plan_index + 1]):
+        if not _same_state(next_state, self.plan_states[self.plan_index + 1]):
             self.clear_plan()
             return False
         self.plan_index += 1
