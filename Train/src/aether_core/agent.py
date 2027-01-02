@@ -76,6 +76,20 @@ class TrainAgent:
 
     def decide(self,actions): return self.planner.choose(actions)
 
+    def choose_experimental_action(self, experiment_id, context, legal_actions,
+                                   safe_actions, max_risk=0.05):
+        """Return a randomized action only when both arms are explicitly safe and legal."""
+        assignment = self.experiments.assign_safe(
+            experiment_id, context, legal_actions, safe_actions, max_risk)
+        if assignment is None:
+            return None
+        experiment = self.experiments.items[experiment_id]
+        action = experiment.control if assignment["arm"] == experiment.control else experiment.treatment
+        return {"action": action, "assignment": assignment}
+
+    def record_experimental_outcome(self, experiment_id, assignment, outcome):
+        return self.experiments.record_assignment_outcome(experiment_id, assignment, outcome)
+
     def learn(self,state,action,reward,next_state=None,next_actions=(),done=False,family="default",evidence_domain=None):
         reward=float(reward)
         if not isfinite(reward):
