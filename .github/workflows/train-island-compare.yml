@@ -1,7 +1,9 @@
 name: Train vs Aether island comparison
 on:
   push:
-    paths: [".github/workflows/train-island-compare.yml"]
+    paths:
+      - ".github/workflows/train-island-compare.yml"
+      - "Lab/check_fresh_seeds.py"
   workflow_dispatch:
 
 permissions:
