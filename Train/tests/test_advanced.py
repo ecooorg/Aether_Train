@@ -238,10 +238,20 @@ def test_risk_bounded_beam_planner_finds_and_resumes_multi_step_safe_route(tmp_p
     assert plan["actions"] == ["safe", "finish"]
     assert plan["risk"] <= 0.2
     assert plan["depth"] == 2
+    from aether_core.uncertainty import DistributionShiftDetector
+
+    detector = DistributionShiftDetector(window_size=5, min_samples=2)
+    detector.fit(["warm", "warm", "cold"])
+    detector.observe("cold")
+    agent.shift_detectors["temperature"] = detector
     checkpoint = tmp_path / "active-plan.json"
     agent.save_checkpoint(checkpoint)
     restored = TrainAgent(seed=101)
     restored.load_checkpoint(checkpoint)
+    assert restored.population.members == agent.population.members
+    assert restored.population.rng.getstate() == agent.population.rng.getstate()
+    assert list(restored.shift_detectors["temperature"].window) == ["cold"]
+    assert restored.shift_detectors["temperature"].reference == detector.reference
     assert restored.next_planned_action("start", actions["start"]) == "safe"
     assert restored.advance_plan("middle")
     assert restored.next_planned_action("middle", actions["middle"]) == "finish"
