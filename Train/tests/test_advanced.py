@@ -286,3 +286,24 @@ def test_risk_bounded_beam_planner_finds_and_resumes_multi_step_safe_route(tmp_p
     executing.run_episode(world, max_steps=2)
     assert world.state == "goal"
     assert executing.active_plan == []
+
+
+def test_lineage_inheritance_preserves_conflicting_local_skills_and_merges_independent_evidence(tmp_path):
+    source = TrainAgent(seed=201)
+    source.skills.record("conflict", {"item": "x"}, "parent-action",
+                         {"effect": "parent"}, True, "parent-conflict")
+    source.skills.record("shared", {"item": "y"}, "combine",
+                         {"effect": "joined"}, True, "parent-shared")
+    path = tmp_path / "lineage-guard.json"
+    LineageStore(path).save(1, None, source.learner, source.skills, {})
+
+    target = TrainAgent(seed=202)
+    target.skills.record("conflict", {"item": "x"}, "local-action",
+                         {"effect": "local"}, True, "local-conflict")
+    target.skills.record("shared", {"item": "y"}, "combine",
+                         {"effect": "joined"}, True, "local-shared")
+    assert LineageStore(path).inherit(target.learner, target.skills)
+    assert target.skills.skills["conflict"].action == "local-action"
+    assert target.skills.skills["shared"].attempts == 2
+    assert set(target.skills.skills["shared"].provenance) == {
+        "local-shared", "parent-shared"}
