@@ -34,13 +34,15 @@ LEARNERS = {"first": Explorer, "second": Second, "third": Third, "voyager": Voya
 _made: dict = {}
 TRANSFER_SKILLS = None
 TRANSFER_RULES = None
+TRANSFER_READ_ONLY = False
 
 
-def set_transfer_library(library, rules=None):
+def set_transfer_library(library, rules=None, read_only=False):
     """Opt in to shared cross-world skill and transition-rule libraries for sequential experiments."""
-    global TRANSFER_SKILLS, TRANSFER_RULES
+    global TRANSFER_SKILLS, TRANSFER_RULES, TRANSFER_READ_ONLY
     TRANSFER_SKILLS = library
     TRANSFER_RULES = rules
+    TRANSFER_READ_ONLY = bool(read_only)
 
 
 def raised_by(learner: str):
@@ -91,6 +93,7 @@ def make(arm: str, seed: int, island: w.Island, learner: str = "first"):
             options["transfer_skills"] = TRANSFER_SKILLS
         if TRANSFER_RULES is not None:
             options["transfer_rules"] = TRANSFER_RULES
+        options["transfer_read_only"] = TRANSFER_READ_ONLY
     return factory(seed, **options)
 
 
