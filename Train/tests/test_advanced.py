@@ -188,3 +188,34 @@ def test_lineage_merge_demotes_skill_when_parent_evidence_overlaps(tmp_path):
     skill = merged.skills.skills["overlap"]
     assert skill.scope == "local"
     assert skill.attempts == 6
+
+
+def test_safe_experiments_require_both_arms_to_be_legal_and_low_risk():
+    agent = TrainAgent(seed=91)
+    hypothesis = agent.hypotheses.propose("wet changes the surface of this item")
+    experiment = agent.experiments.design(
+        "Compare wet with heat under matched item context",
+        hypothesis.id, "heat", "wet", "success")
+    agent.experiments.preregister(experiment.id)
+
+    rejected = agent.choose_experimental_action(
+        experiment.id, {"item": "same"}, ["heat", "wet"],
+        {"heat": 0.01, "wet": 0.25}, max_risk=0.05)
+    assert rejected is None
+    assert not agent.experiments.items[experiment.id].assignments
+
+    assignments = []
+    for index in range(6):
+        probe = agent.choose_experimental_action(
+            experiment.id, {"item": "same"}, ["heat", "wet"],
+            {"heat": 0.01, "wet": 0.02}, max_risk=0.05)
+        assert probe is not None
+        assignments.append(probe["assignment"])
+        agent.record_experimental_outcome(
+            experiment.id, probe["assignment"],
+            {"success": probe["action"] == "wet", "reward": 1.0 if probe["action"] == "wet" else 0.0})
+    assert sum(row["arm"] == "heat" for row in assignments) == 3
+    assert sum(row["arm"] == "wet" for row in assignments) == 3
+    report = agent.experiments.summary(experiment.id)
+    assert report["ready"]
+    assert report["difference"] == 1.0
