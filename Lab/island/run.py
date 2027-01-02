@@ -33,12 +33,14 @@ ALLOWED_FALL = 0.05
 LEARNERS = {"first": Explorer, "second": Second, "third": Third, "voyager": Voyager, "keeper": Keeper, "train": TrainIsland}
 _made: dict = {}
 TRANSFER_SKILLS = None
+TRANSFER_RULES = None
 
 
-def set_transfer_library(library):
+def set_transfer_library(library, rules=None):
     """Opt in to a shared cross-world skill library for sequential transfer experiments."""
-    global TRANSFER_SKILLS
+    global TRANSFER_SKILLS, TRANSFER_RULES
     TRANSFER_SKILLS = library
+    TRANSFER_RULES = rules
 
 
 def raised_by(learner: str):
@@ -87,6 +89,8 @@ def make(arm: str, seed: int, island: w.Island, learner: str = "first"):
         options["transfer_domain"] = type(island).__name__
         if TRANSFER_SKILLS is not None:
             options["transfer_skills"] = TRANSFER_SKILLS
+        if TRANSFER_RULES is not None:
+            options["transfer_rules"] = TRANSFER_RULES
     return factory(seed, **options)
 
 
