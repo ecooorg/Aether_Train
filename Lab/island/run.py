@@ -73,8 +73,12 @@ def make(arm: str, seed: int, island: w.Island, learner: str = "first"):
         return Random(seed)
     if arm == "told":
         return Told(seed, island.laws)
-    return raised_by(learner)(seed, memory=arm != "forgetful", noise_guard=arm != "unguarded",
-                              goals="chance" if arm == "aimless" else "own", rote=arm == "rote")
+    factory = raised_by(learner)
+    options = { "memory": arm != "forgetful", "noise_guard": arm != "unguarded",
+                "goals": "chance" if arm == "aimless" else "own", "rote": arm == "rote" }
+    if learner == "train":
+        options["transfer_domain"] = type(island).__name__
+    return factory(seed, **options)
 
 
 def old_tasks(agent, island: w.Island, seed: int) -> float:
