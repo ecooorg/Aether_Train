@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 from pathlib import Path
 from statistics import mean
 
@@ -28,6 +29,24 @@ def _numbers(value: str) -> list[int]:
 def _late_score(life: dict) -> float:
     day = max(life["exams"])
     return float(life["exams"][day]["late"])
+
+
+def _paired_stats(deltas):
+    if not deltas:
+        return {"mean_delta": None, "bootstrap_95_interval": None,
+                "wins": 0, "ties": 0, "losses": 0, "deltas": []}
+    rng = random.Random(20270102)
+    samples = sorted(mean(rng.choices(deltas, k=len(deltas))) for _ in range(5000))
+    low = samples[int(.025 * len(samples))]
+    high = samples[min(len(samples) - 1, int(.975 * len(samples)))]
+    return {
+        "mean_delta": mean(deltas),
+        "bootstrap_95_interval": [low, high],
+        "wins": sum(value > 0 for value in deltas),
+        "ties": sum(value == 0 for value in deltas),
+        "losses": sum(value < 0 for value in deltas),
+        "deltas": deltas,
+    }
 
 
 def run_transfer_trial(source_seeds, target_seeds, days=7):
@@ -86,10 +105,8 @@ def run_transfer_trial(source_seeds, target_seeds, days=7):
             "baseline_late_mean": mean(baseline_scores),
             "aether_late_mean": mean(aether_scores),
             "transfer_late_mean": mean(transferred_scores),
-            "transfer_minus_baseline_mean": mean(deltas),
-            "transfer_minus_aether_mean": mean(aether_deltas),
-            "paired_transfer_minus_baseline": deltas,
-            "paired_transfer_minus_aether": aether_deltas,
+            "transfer_vs_baseline": _paired_stats(deltas),
+            "transfer_vs_aether": _paired_stats(aether_deltas),
             "promoted_skill_count": len(promoted),
             "promoted_skills": [row["name"] for row in promoted],
             "transfer_rule_count": len(rules.rules),
