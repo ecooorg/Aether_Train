@@ -159,7 +159,14 @@ def load_agent_checkpoint(agent, path):
             row.get("scope", "local"), row.get("domain"),
             list(row.get("evidence_domains", [])), evidence_stats))
     parsed_hypotheses = [Hypothesis(**row) for row in body.get("hypotheses", [])]
-    parsed_experiments = [Experiment(**row) for row in body.get("experiments", [])]
+    parsed_experiments = []
+    for row in body.get("experiments", []):
+        experiment_row = dict(row)
+        experiment_row["control"] = _tuplify(experiment_row["control"])
+        experiment_row["treatment"] = _tuplify(experiment_row["treatment"])
+        experiment_row["assignments"] = _tuplify(experiment_row.get("assignments", []))
+        experiment_row["outcomes"] = _tuplify(experiment_row.get("outcomes", []))
+        parsed_experiments.append(Experiment(**experiment_row))
 
     # All parsing and integrity checks happen before the live agent is mutated.
     agent.learner.alpha = probe.alpha
