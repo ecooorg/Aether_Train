@@ -30,4 +30,4 @@ So there is room, most of it after a changed law. The ceiling sees the questions
 
 ## What happened
 
-Not trained yet.
+The trial was started on Kaggle on 2.1.2027 (`econgo/aether-experimenter-trial`, private; `lessons/experimenter_trial.py`), 88 minutes of training for each form, then the exam.

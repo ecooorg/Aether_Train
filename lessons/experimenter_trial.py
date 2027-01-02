@@ -1,11 +1,11 @@
-"""Kaggle, two T4, internet, no secrets: the trial of `records/experimenter.md` (at most 2 hours, both forms at once)."""
+"""Kaggle, two T4, internet, no secrets: the trial of `records/experimenter.md` (at most 2 hours, both forms)."""
 
 import os
 import subprocess
 import sys
 import time
 
-LAB, SCHOOL = "3c9f139b79a130fc44df7a5446aba592cba4fd58", "SCHOOL_COMMIT"
+LAB, SCHOOL = "3c9f139b79a130fc44df7a5446aba592cba4fd58", "b554e6a967a50fdf1cd795aecf4bf5bddf8a1a94"
 MINUTES = 88
 START = time.time()
 
@@ -40,11 +40,17 @@ for more in (["--steps", "20", "--every", "10"], ["--exam", "", "--worlds", "64"
     for name, own in FORMS.items():
         saved = f"/kaggle/working/quick-{name}.pt"
         line = [saved if part == "" else part for part in more]
-        runs[f"quick-{name}-{more[0][2:]}.log"] = started(f"quick-{name}-{more[0][2:]}.log", *own, *line, "--out", saved)
+        log = f"quick-{name}-{more[0][2:]}.log"
+        runs[log] = started(log, *own, *line, "--out", saved)
     if not finished(runs):
         sys.exit("the quick run failed")
-trained = {f"train-{name}.log": started(f"train-{name}.log", *own, "--minutes", str(MINUTES), "--every", "250",
-                                        "--out", f"/kaggle/working/experimenter-{name}.pt") for name, own in FORMS.items()}
+trained, exams = {}, {}
+for name, own in FORMS.items():
+    trained[f"train-{name}.log"] = started(f"train-{name}.log", *own, "--minutes", str(MINUTES), "--every", "250",
+                                           "--out", f"/kaggle/working/experimenter-{name}.pt")
 if finished(trained):
-    finished({f"exam-{name}.log": started(f"exam-{name}.log", *own, "--exam", f"/kaggle/working/experimenter-{name}.pt",
-                                          "--worlds", "128", "--seed", "73") for name, own in FORMS.items()})
+    for name, own in FORMS.items():
+        taught = f"/kaggle/working/experimenter-{name}.pt"
+        exams[f"exam-{name}.log"] = started(f"exam-{name}.log", *own, "--exam", taught, "--worlds", "128",
+                                            "--seed", "73")
+    finished(exams)
