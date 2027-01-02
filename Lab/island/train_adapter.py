@@ -455,7 +455,8 @@ class TrainIsland:
     def _visible_items(self, senses):
         items = []
         for cell, label in senses.get("seen", {}).items():
-            if not label or label[0] != "thing" or cell in self.noise_cells:
+            if (not label or label[0] != "thing"
+                    or (self.noise_guard and cell in self.noise_cells)):
                 continue
             items.append((abs(cell[0]-senses["at"][0])+abs(cell[1]-senses["at"][1]), cell))
         return sorted(items)
@@ -639,7 +640,8 @@ class TrainIsland:
                 worth = [self._interest(item, bag) for item in bag]
                 worst = min(range(w.SLOTS), key=worth.__getitem__)
                 better = any(
-                    label and label[0] == "thing" and cell not in self.noise_cells
+                    label and label[0] == "thing"
+                    and (not self.noise_guard or cell not in self.noise_cells)
                     and label[1] not in held
                     and self._interest(label[1], bag) > worth[worst] + .3
                     for cell, label in self.seen.items())
