@@ -98,6 +98,45 @@ class ExperimentEngine:
         e.assignments.append(assignment)
         return arm
 
+    def assign_safe(self, eid, context, legal_actions, safe_actions, max_risk=0.05):
+        """Assign only if both preregistered arms are legal and explicitly below the risk limit.
+
+        safe_actions is a mapping from action to an environment-supplied risk score in [0, 1].
+        An iterable is also accepted and means the caller has explicitly certified those actions
+        as safe (risk 0). If either arm is missing or too risky, no assignment is made.
+        """
+        if not 0 <= max_risk <= 1:
+            raise ValueError("max_risk must be in [0, 1]")
+        e = self.items[eid]
+        legal = set(legal_actions)
+        risks = (dict(safe_actions) if isinstance(safe_actions, dict)
+                 else {action: 0.0 for action in safe_actions})
+        for action in (e.control, e.treatment):
+            risk = risks.get(action)
+            if action not in legal or risk is None or not isinstance(risk, (int, float)):
+                return None
+            if not 0 <= risk <= max_risk:
+                return None
+        arm = self.assign(eid, context)
+        return next(row for row in reversed(e.assignments) if row["arm"] == arm
+                    and row["context_key"] == repr(context))
+
+    def record_assignment_outcome(self, eid, assignment, outcome):
+        """Record an outcome for an existing randomized assignment without re-randomizing."""
+        e = self.items[eid]
+        if not e.preregistered:
+            raise ValueError("Preregister before recording outcomes")
+        index = assignment.get("index") if isinstance(assignment, dict) else None
+        if not isinstance(index, int) or not 0 <= index < len(e.assignments):
+            raise ValueError("Unknown experiment assignment")
+        if e.assignments[index] != assignment:
+            raise ValueError("Experiment assignment does not match the preregistered record")
+        if any(row.get("assignment_index") == index for row in e.outcomes):
+            raise ValueError("Experiment assignment outcome already recorded")
+        e.outcomes.append({"assignment_index": index, "context": assignment["context"],
+                           "arm": assignment["arm"], "outcome": dict(outcome)})
+        return e.outcomes[-1]
+
     def record_trial(self, eid, context, outcome):
         e = self.items[eid]
         arm = self.assign(eid, context)
