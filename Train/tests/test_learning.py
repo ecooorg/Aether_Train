@@ -151,3 +151,33 @@ def test_checkpoint_preserves_skill_transfer_metadata(tmp_path):
     restored.load_checkpoint(path)
     skill = restored.skills.skills["portable"]
     assert skill.scope == "global" and skill.domain is None
+
+
+
+def test_checkpoint_restores_reasoning_beliefs_and_rng(tmp_path):
+    source = TrainAgent(seed=41)
+    observation = Observation("weather", "phase", {"wind": "north"})
+    source.observe(observation)
+    source.learn(("state", 1), "probe", 0.5, done=True, family="world-a")
+    prediction = source.predict("probe", "success", 0.8)
+    source.score_prediction(prediction, True)
+    experiment = source.experiments.design(
+        "Does probing help?", next(iter(source.hypotheses._items)),
+        "wait", "probe", "positive reward")
+    source.experiments.preregister(experiment.id)
+    source.experiments.record(experiment.id, {"arm": "probe", "reward": 1.0})
+
+    path = tmp_path / "reasoning.json"
+    source.save_checkpoint(path, {"purpose": "resume"})
+    expected_next_random = source.learner.rng.random()
+
+    restored = TrainAgent(seed=999)
+    result = restored.load_checkpoint(path)
+    assert result["loaded"]
+    assert restored.world.latest("weather", "phase") == {"wind": "north"}
+    assert restored.beliefs.most_likely("weather:phase") is not None
+    assert len(restored.hypotheses._items) == len(source.hypotheses._items)
+    assert restored.semantic.source_report() == source.semantic.source_report()
+    assert restored.self_model.brier_score() == source.self_model.brier_score()
+    assert len(restored.experiments.items) == 1
+    assert restored.learner.rng.random() == expected_next_random
