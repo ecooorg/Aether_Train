@@ -566,12 +566,19 @@ def test_train_errand_navigates_to_and_uses_special_places_once_per_item():
     senses = senses | {"seen": {gate: ("gate", None)}}
     agent.acts = ()
     agent._update_senses(senses)
-    first = agent._candidates(senses)
-    assert len(first) == 1 and first[0][0] == "move"
-
-    dx, dy = run.w.DIRS[first[0][1]]
-    next_senses = senses | {"at": (x + dx, y + dy)}
-    second = agent._candidates(next_senses)
+    next_senses = senses
+    second = []
+    for _ in range(run.w.SIZE * 2):
+        second = agent._candidates(next_senses)
+        if second and second[0][0] == "put":
+            break
+        assert second and second[0][0] == "move"
+        dx, dy = run.w.DIRS[second[0][1]]
+        next_senses = next_senses | {
+            "at": (next_senses["at"][0] + dx, next_senses["at"][1] + dy),
+            "step": next_senses["step"] + 1,
+        }
+        agent._update_senses(next_senses)
     assert len(second) == 1 and second[0][0] == "put"
     assert ("gate", senses["bag"][0]) in agent.special_visited
     assert all(action[0] != "put" for action in agent._candidates(next_senses))
