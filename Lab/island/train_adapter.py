@@ -216,20 +216,33 @@ class TrainIsland:
         return [repr(action) for action in actions]
 
     @staticmethod
-    def _transfer_features(senses):
-        """A deliberately small, world-agnostic context; legality is checked separately."""
+    def _transfer_features(senses, action=None):
+        """A compact context plus the visible operands of a world-invariant transform."""
         occupied = sum(item is not None for item in senses["bag"])
-        return {
+        features = {
             "night": bool(senses["night"]),
             "occupied_slots": occupied,
             "strength_band": min(3, int(senses["strength"] // 25)),
         }
+        if action is not None and isinstance(action, tuple) and action[0] in VERBS:
+            slots = action[1:3] if action[0] in TWO_HANDED else action[1:2]
+            operands = []
+            for slot in slots:
+                if not isinstance(slot, int) or not 0 <= slot < len(senses["bag"]):
+                    return features
+                item = senses["bag"][slot]
+                if item is None:
+                    return features
+                operands.append(tuple(item))
+            features["operands"] = tuple(operands)
+        return features
 
     def _record_transfer_evidence(self, action, reward, before):
-        """Accumulate portable action evidence only when an explicit shared library is supplied."""
-        if self.transfer_skills is None or not isinstance(action, tuple):
+        """Accumulate evidence only for item transformations, never generic movement or survival actions."""
+        if (self.transfer_skills is None or not isinstance(action, tuple)
+                or not action or action[0] not in VERBS):
             return
-        features = self._transfer_features(before)
+        features = self._transfer_features(before, action)
         name = f"island:{repr(sorted(features.items()))}:{action!r}"
         evidence_id = f"island:{self.seed}:{before.get('step', self._update_number)}:{action!r}"
         self.transfer_skills.record(
@@ -501,12 +514,11 @@ class TrainIsland:
         # Survival and gathering have deterministic priority; Train's policy chooses among genuinely novel experiments.
         inherited = []
         if self.transfer_skills is not None:
-            features = self._transfer_features(senses)
             inherited = [skill for skill in self.transfer_skills.transferable(
                 legal_actions=actions, min_attempts=5, min_success=.8, min_domains=2)
                 if (skill.preconditions.get("state") == state
                     if "state" in skill.preconditions
-                    else all(features.get(key) == value
+                    else all(self._transfer_features(senses, skill.action).get(key) == value
                              for key, value in skill.preconditions.items()))]
         chosen = (inherited[0].action if inherited
                   else self.core.act_exploratory(state, actions, exploration_weight=.65))
