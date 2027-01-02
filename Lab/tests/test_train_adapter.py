@@ -179,9 +179,13 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
     from aether_core.skills import SkillLibrary
 
     library = SkillLibrary()
-    senses = run.w.Island(41).senses()
+    senses = run.w.Island(41).senses() | {
+        "bag": [Thing(0, 0, 0), None, None, None, None],
+        "water": True,
+    }
     source = TrainIsland(41, transfer_skills=library)
-    action = source._candidates(senses)[0]
+    action = ("wet", 0)
+    assert action in source._candidates(senses)
     for step in range(1, 6):
         source._record_transfer_evidence(action, 1.0, senses | {"step": step})
     skill = next(iter(library.skills.values()))
