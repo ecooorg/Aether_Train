@@ -13,6 +13,7 @@ class Skill:
     scope: str = "local"
     domain: str | None = None
     evidence_domains: list[str] = field(default_factory=list)
+    evidence_stats: dict[str, list[int]] = field(default_factory=dict)
 
     @property
     def success_rate(self):
@@ -53,6 +54,9 @@ class SkillLibrary:
             domain_key = str(evidence_domain)
             if domain_key not in skill.evidence_domains:
                 skill.evidence_domains.append(domain_key)
+            stats = skill.evidence_stats.setdefault(domain_key, [0, 0])
+            stats[0] += 1
+            stats[1] += int(bool(success))
         return skill
 
     def retrieve(self, state):
@@ -60,30 +64,41 @@ class SkillLibrary:
                  if all(state.get(key) == value for key, value in skill.preconditions.items())]
         return sorted(found, key=lambda skill: (skill.success_rate, skill.attempts), reverse=True)
 
-    def promote(self, name, min_attempts=10, min_success=0.9, domain=None, min_domains=2):
-        """Mark a skill portable only after repeated success replicated across source domains."""
+    def promote(self, name, min_attempts=10, min_success=0.9, domain=None,
+                min_domains=2, min_domain_attempts=3):
+        """Promote only when every counted source domain independently replicates the result."""
         skill = self.skills[name]
-        if min_attempts < 1 or min_domains < 2 or not 0 <= min_success <= 1:
+        if (min_attempts < 1 or min_domains < 2 or min_domain_attempts < 1
+                or not 0 <= min_success <= 1):
             raise ValueError("invalid promotion evidence threshold")
+        replicated = {
+            source: stats for source, stats in skill.evidence_stats.items()
+            if stats[0] >= min_domain_attempts and stats[0] > 0
+            and stats[1] / stats[0] >= min_success
+        }
         if (skill.attempts < min_attempts or skill.success_rate < min_success
-                or len(set(skill.evidence_domains)) < min_domains):
+                or len(replicated) < min_domains):
             return {"promoted": False, "attempts": skill.attempts,
-                    "success_rate": skill.success_rate, "source_domains": len(set(skill.evidence_domains)),
+                    "success_rate": skill.success_rate, "source_domains": len(replicated),
                     "required_attempts": min_attempts, "required_success_rate": min_success,
-                    "required_domains": min_domains}
+                    "required_domains": min_domains,
+                    "required_attempts_per_domain": min_domain_attempts}
         skill.scope, skill.domain = "global", domain
         return {"promoted": True, "name": skill.name, "domain": domain,
-                "source_domains": len(set(skill.evidence_domains))}
+                "source_domains": len(replicated)}
 
     def transferable(self, domain=None, legal_actions=None, min_attempts=5, min_success=0.8,
-                     min_domains=2):
-        """Return only global skills replicated across domains and legal in the target environment."""
-        if min_attempts < 1 or min_domains < 2 or not 0 <= min_success <= 1:
+                     min_domains=2, min_domain_attempts=3):
+        """Return only independently replicated global skills legal in the target environment."""
+        if (min_attempts < 1 or min_domains < 2 or min_domain_attempts < 1
+                or not 0 <= min_success <= 1):
             raise ValueError("invalid transfer evidence threshold")
         legal = None if legal_actions is None else set(legal_actions)
         found = [skill for skill in self.skills.values()
                  if skill.scope == "global"
-                 and len(set(skill.evidence_domains)) >= min_domains
+                 and sum(1 for stats in skill.evidence_stats.values()
+                         if stats[0] >= min_domain_attempts and stats[0] > 0
+                         and stats[1] / stats[0] >= min_success) >= min_domains
                  and (skill.domain is None or skill.domain == domain)
                  and skill.attempts >= min_attempts
                  and skill.success_rate >= min_success
@@ -110,12 +125,17 @@ class SkillLibrary:
                 current.provenance = list(dict.fromkeys(current.provenance + incoming.provenance))
                 current.evidence_domains = list(dict.fromkeys(
                     current.evidence_domains + incoming.evidence_domains))
+                for source, stats in incoming.evidence_stats.items():
+                    current_stats = current.evidence_stats.setdefault(source, [0, 0])
+                    current_stats[0] += stats[0]
+                    current_stats[1] += stats[1]
             else:
                 self.skills[incoming.name] = Skill(
                     incoming.name, dict(incoming.preconditions), incoming.action,
                     dict(incoming.effects), incoming.attempts, incoming.successes,
                     list(incoming.provenance), incoming.scope, incoming.domain,
-                    list(incoming.evidence_domains))
+                    list(incoming.evidence_domains),
+                    {source: list(stats) for source, stats in incoming.evidence_stats.items()})
             imported.append(incoming.name)
         return {"imported": imported, "skipped_conflicts": skipped}
 
@@ -124,5 +144,6 @@ class SkillLibrary:
                  "action": skill.action, "effects": skill.effects,
                  "attempts": skill.attempts, "successes": skill.successes,
                  "provenance": skill.provenance, "scope": skill.scope,
-                 "domain": skill.domain, "evidence_domains": skill.evidence_domains}
+                 "domain": skill.domain, "evidence_domains": skill.evidence_domains,
+                 "evidence_stats": skill.evidence_stats}
                 for skill in self.skills.values()]
