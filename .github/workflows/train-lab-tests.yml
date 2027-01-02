@@ -10,8 +10,38 @@ on:
       - "Lab/**"
       - "Train/**"
       - ".github/workflows/train-lab-tests.yml"
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: train-lab-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  cancel-obsolete:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel superseded queued Lab test runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN: ${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          current = int(os.environ["CURRENT_RUN"])
+          rows = json.loads(subprocess.check_output(
+              ["gh", "run", "list", "--workflow", "train-lab-tests.yml",
+               "--json", "databaseId,status", "--limit", "100"], text=True))
+          for row in rows:
+              if int(row["databaseId"]) != current and row["status"] in ("queued", "in_progress", "waiting", "requested"):
+                  subprocess.run(["gh", "run", "cancel", str(row["databaseId"])], check=False)
+          PY
+
   lab:
+    needs: cancel-obsolete
+    if: ${{ always() && (needs.cancel-obsolete.result == 'success' || needs.cancel-obsolete.result == 'skipped') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
