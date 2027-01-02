@@ -5,6 +5,7 @@ Training runs on the graphics cards of Kaggle (30 hours a week). Nothing of the 
 
 | Where | What |
 | --- | --- |
+| `lessons/` | What is run on Kaggle, as it was run |
 | `school/` | Lessons and training. Made-up worlds and the reader come from [Aether_Lab](https://github.com/ecooorg/Aether_Lab), `island/reader_*.py` |
 | `records/` | One file for each network: the rule written **before** its training, the hours spent, what was measured, the verdict |
 | `tests/` | Checks without a graphics card |
