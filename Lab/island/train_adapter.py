@@ -546,6 +546,14 @@ class TrainIsland:
         return max(options, key=lambda op: (not self.inducer.tried(op[0], tuple(things[i] for i in op[1:])),
                                             rng.random()))
 
+    def save_checkpoint(self, path, metadata=None):
+        from .checkpoint import save_island_checkpoint
+        return save_island_checkpoint(self, path, metadata)
+
+    def load_checkpoint(self, path):
+        from .checkpoint import load_island_checkpoint
+        return load_island_checkpoint(self, path)
+
     def keep(self):
         # The shared transfer library belongs to the experiment, not to one life snapshot.
         state = deepcopy({key: value for key, value in self.__dict__.items()
