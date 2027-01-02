@@ -312,3 +312,5 @@ def test_lineage_inheritance_preserves_conflicting_local_skills_and_merges_indep
     assert target.skills.skills["shared"].attempts == 2
     assert set(target.skills.skills["shared"].provenance) == {
         "local-shared", "parent-shared"}
+    assert LineageStore(path).inherit(target.learner, target.skills)
+    assert target.skills.skills["shared"].attempts == 2
