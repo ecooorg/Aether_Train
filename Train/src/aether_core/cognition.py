@@ -52,14 +52,17 @@ class StrategicPlanner:
             for state, plan, score, confidence, cumulative_risk, cumulative_cost, states in frontier:
                 for action in actions_fn(state):
                     transition = transition_fn(state, action)
-                    if transition is None:
+                    if not isinstance(transition, dict) or "next_state" not in transition:
                         continue
-                    next_state = transition["next_state"]
-                    reward = float(transition.get("reward", 0.0))
-                    information = float(transition.get("information_gain", 0.0))
-                    risk = float(transition.get("risk", 0.0))
-                    cost = float(transition.get("cost", 0.0))
-                    certainty = float(transition.get("confidence", 1.0))
+                    try:
+                        next_state = transition["next_state"]
+                        reward = float(transition.get("reward", 0.0))
+                        information = float(transition.get("information_gain", 0.0))
+                        risk = float(transition.get("risk", 0.0))
+                        cost = float(transition.get("cost", 0.0))
+                        certainty = float(transition.get("confidence", 1.0))
+                    except (TypeError, ValueError):
+                        continue
                     if (not all(map(math.isfinite, (reward, information, risk, cost, certainty)))
                             or not 0 <= risk <= 1 or not 0 <= certainty <= 1 or cost < 0):
                         continue
