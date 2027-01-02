@@ -1,6 +1,6 @@
 """World model, hypothesis engine and transparent risk-aware planner."""
 from collections import defaultdict
-from .models import Hypothesis
+from .models import Hypothesis, canonical
 
 class WorldModel:
     def __init__(self): self._values = defaultdict(list)
@@ -26,3 +26,69 @@ class StrategicPlanner:
     def choose(self, actions):
         safe = [a for a in actions if 0 <= a.risk <= 1]
         return max(safe, key=self.score) if safe else None
+
+    def search(self, initial_state, actions_fn, transition_fn, goal_fn,
+               horizon=8, beam_width=64, max_risk=0.25):
+        """Risk-bounded beam search over an explicit learned/simulated transition model.
+
+        transition_fn(state, action) returns a mapping with next_state and optional
+        reward, information_gain, risk, cost and confidence fields.
+        """
+        if horizon < 1 or beam_width < 1 or not 0 <= max_risk <= 1:
+            raise ValueError("invalid planning horizon, beam width or risk budget")
+        initial = (initial_state, [], 0.0, 1.0, 0.0, 0.0)
+        if goal_fn(initial_state):
+            return {"actions": [], "score": 0.0, "confidence": 1.0,
+                    "risk": 0.0, "cost": 0.0, "goal_reached": True,
+                    "depth": 0, "expansions": 0}
+        frontier = [initial]
+        best_partial = initial
+        best_goal = None
+        best_seen = {}
+        expansions = 0
+        for depth in range(1, horizon + 1):
+            following = []
+            for state, plan, score, confidence, cumulative_risk, cumulative_cost in frontier:
+                for action in actions_fn(state):
+                    transition = transition_fn(state, action)
+                    if transition is None:
+                        continue
+                    next_state = transition["next_state"]
+                    reward = float(transition.get("reward", 0.0))
+                    information = float(transition.get("information_gain", 0.0))
+                    risk = float(transition.get("risk", 0.0))
+                    cost = float(transition.get("cost", 0.0))
+                    certainty = float(transition.get("confidence", 1.0))
+                    if (not all(map(math.isfinite, (reward, information, risk, cost, certainty)))
+                            or not 0 <= risk <= 1 or not 0 <= certainty <= 1 or cost < 0):
+                        continue
+                    total_risk = 1 - (1 - cumulative_risk) * (1 - risk)
+                    if total_risk > max_risk:
+                        continue
+                    total_cost = cumulative_cost + cost
+                    total_confidence = confidence * certainty
+                    total_score = score + reward + self.iw * information - self.rw * risk - self.cw * cost
+                    next_plan = plan + [action]
+                    node = (next_state, next_plan, total_score, total_confidence,
+                            total_risk, total_cost)
+                    expansions += 1
+                    if total_score > best_partial[2]:
+                        best_partial = node
+                    if goal_fn(next_state):
+                        if best_goal is None or total_score > best_goal[2]:
+                            best_goal = node
+                        continue
+                    key = (depth, canonical(next_state))
+                    if total_score <= best_seen.get(key, float("-inf")):
+                        continue
+                    best_seen[key] = total_score
+                    following.append(node)
+            if not following:
+                break
+            following.sort(key=lambda node: node[2], reverse=True)
+            frontier = following[:beam_width]
+        chosen = best_goal if best_goal is not None else best_partial
+        return {"actions": chosen[1], "score": chosen[2],
+                "confidence": chosen[3], "risk": chosen[4], "cost": chosen[5],
+                "goal_reached": best_goal is not None, "depth": len(chosen[1]),
+                "expansions": expansions}
