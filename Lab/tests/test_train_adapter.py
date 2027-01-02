@@ -182,6 +182,7 @@ def test_cross_seed_skill_evidence_is_promoted_and_reused_only_when_legal():
     senses = run.w.Island(41).senses() | {
         "bag": [Thing(0, 0, 0), None, None, None, None],
         "water": True,
+        "heat": True,
     }
     source = TrainIsland(41, transfer_skills=library)
     action = ("wet", 0)
