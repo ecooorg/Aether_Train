@@ -601,3 +601,36 @@ def test_model_based_novelty_prioritizes_unexplored_transformations():
     wet = ("wet", 0)
     assert agent._novelty(wet, senses) > agent._novelty(heat, senses)
     assert agent._best_novel_action(senses, [heat, wet]) == wet
+
+
+def test_forgetful_control_forgets_models_but_keeps_world_and_body_history():
+    agent = TrainIsland(171, memory=False)
+    agent.day = 1
+    cell = (6, 6)
+    label = ("thing", Thing(1, 2, 3))
+    agent.seen[cell] = label
+    agent.aim = (cell, 100)
+    agent.special_visited.add(("gate", Thing(2, 1, 0)))
+    agent.food[(1, 2)] = (8, 0)
+    agent.slips[0] = 1
+    agent.moves = 12
+    agent.inducer.record("heat", (Thing(1, 2, 3),), (Thing(1, 2, 4),))
+    agent.core.learner.q[("old", "memory")] = 9.0
+    senses = run.w.Island(171).senses() | {
+        "day": 2,
+        "step": 1,
+        "strength": 100,
+        "damage": 0,
+        "night": False,
+        "bag": [None, None, None, None, None],
+        "seen": {cell: label},
+        "offers": (),
+    }
+    agent.act(senses)
+    assert agent.inducer.samples == {}
+    assert agent.food == {}
+    assert ("old", "memory") not in agent.core.learner.q
+    assert agent.aim == (cell, 100)
+    assert cell in agent.seen
+    assert ("gate", Thing(2, 1, 0)) in agent.special_visited
+    assert agent.slips[0] == 1 and agent.moves == 12
