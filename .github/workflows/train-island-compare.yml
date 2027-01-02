@@ -1,5 +1,7 @@
 name: Train vs Aether island comparison
 on:
+  push:
+    paths: [".github/workflows/train-island-compare.yml"]
   workflow_dispatch:
 
 permissions:
