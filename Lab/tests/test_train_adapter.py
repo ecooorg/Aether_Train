@@ -395,6 +395,8 @@ def test_island_safe_probe_requires_explicit_risk_and_resumes_pending_assignment
     assert isinstance(experiment.control, tuple)
     assert isinstance(experiment.treatment, tuple)
     assert len(experiment.outcomes) == 1
+    recorded_arm = experiment.outcomes[0]["arm"]
+    assert restored.core.causal.groups[(experiment_id, str(recorded_arm))][0] == 1
     hypothesis = restored.core.hypotheses._items[experiment.hypothesis_id]
     assert hypothesis.support + hypothesis.contradiction == 1
     assert restored._pending_experiment is not None
