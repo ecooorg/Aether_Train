@@ -116,7 +116,8 @@ class ExperimentEngine:
         risks = safe_actions
         for action in (e.control, e.treatment):
             risk = risks.get(action)
-            if action not in legal or risk is None or not isinstance(risk, (int, float)):
+            if (action not in legal or isinstance(risk, bool)
+                    or not isinstance(risk, (int, float)) or not math.isfinite(risk)):
                 return None
             if not 0 <= risk <= max_risk:
                 return None
