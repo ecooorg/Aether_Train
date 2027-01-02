@@ -92,12 +92,16 @@ def test_multi_parent_lineage_merge_averages_policy_and_deduplicates_episodes(tm
     p1, p2, merged = tmp_path/"p1.json", tmp_path/"p2.json", tmp_path/"merged.json"
     LineageStore(p1).save(2, None, left.learner, left.skills, {}, left.episodic)
     LineageStore(p2).save(3, None, right.learner, right.skills, {}, right.episodic)
-    result = LineageStore(merged).merge([p1, p2], TrainAgent().learner,
-                                         TrainAgent().skills, metrics={"merged": True})
+    child = TrainAgent()
+    child.learner.q[("local", "stay")] = 7.0
+    result = LineageStore(merged).merge([p1, p2], child.learner,
+                                         child.skills, metrics={"merged": True})
+    assert child.learner.q[("local", "stay")] == 7.0
     assert result["generation"] == 4
     restored = TrainAgent()
     assert LineageStore(merged).inherit(restored.learner, restored.skills, restored.episodic)
     assert restored.learner.q[("shared", "go")] == 2.0
+    assert restored.learner.q[("local", "stay")] == 7.0
     assert restored.skills.skills["common"].attempts == 2
     assert len(restored.episodic.records()) == 1
 
