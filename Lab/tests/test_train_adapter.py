@@ -341,3 +341,16 @@ def test_transition_rule_evidence_is_idempotent_and_requires_two_worlds():
     library.record("wet", (source,), (result,), "Island", "repeat-0")
     assert library.predict("wet", (source,)) is None
     assert library.rules[("wet", ((1, 2, 0),))]["domains"]["Island"]["trials"] == 3
+
+
+def test_transfer_trial_reports_deterministic_paired_uncertainty():
+    from island.transfer_trial import _paired_stats
+
+    first = _paired_stats([0.2, 0.1, -0.1, 0.0])
+    second = _paired_stats([0.2, 0.1, -0.1, 0.0])
+    assert first == second
+    assert first["wins"] == 2
+    assert first["ties"] == 1
+    assert first["losses"] == 1
+    assert first["mean_delta"] == 0.05
+    assert len(first["bootstrap_95_interval"]) == 2
