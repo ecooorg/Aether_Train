@@ -35,3 +35,5 @@ jobs:
         run: python -m island.trial --learners train --lives learner.none --seeds 1001 --days 1 --out /tmp/train-lab-smoke.json
       - working-directory: Lab
         run: python -m island.trial --learners aether --lives learner.none --seeds 1001 --days 1 --out /tmp/aether-lab-smoke.json
+      - working-directory: Lab
+        run: python -m island.transfer_trial --source-seeds 1001 --target-seeds 2001 --days 1 --out /tmp/train-transfer-smoke.json
