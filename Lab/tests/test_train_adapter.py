@@ -388,7 +388,11 @@ def test_island_safe_probe_requires_explicit_risk_and_resumes_pending_assignment
     restored = TrainIsland(111)
     restored.load_checkpoint(checkpoint)
     next_senses = step_senses | {"step": step_senses.get("step", 0) + 1}
-    restored._reward_transition(next_senses)
+    restored.act(next_senses, experiment_id=experiment_id,
+                  safe_actions={("heat", 0): 0.01, ("wet", 0): 0.01},
+                  max_experiment_risk=0.05)
     experiment = restored.core.experiments.items[experiment_id]
+    assert isinstance(experiment.control, tuple)
+    assert isinstance(experiment.treatment, tuple)
     assert len(experiment.outcomes) == 1
-    assert restored._pending_experiment is None
+    assert restored._pending_experiment is not None
