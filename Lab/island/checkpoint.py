@@ -160,14 +160,20 @@ def load_island_checkpoint(agent, path):
     parsed_skills = _unpack(body.get("transfer_skills", []))
     if not isinstance(parsed_skills, list):
         raise ValueError("Invalid transferable skill checkpoint")
+    parsed_skill_map = {}
+    for row in parsed_skills:
+        skill = Skill(**row)
+        if skill.attempts < 0 or skill.successes < 0 or skill.successes > skill.attempts:
+            raise ValueError("Invalid transferable skill evidence")
+        for stats in skill.evidence_stats.values():
+            if (not isinstance(stats, list) or len(stats) != 2
+                    or int(stats[0]) < 0 or int(stats[1]) < 0
+                    or int(stats[1]) > int(stats[0])):
+                raise ValueError("Invalid transferable skill domain statistics")
+        parsed_skill_map[skill.name] = skill
     parsed_library = agent.transfer_skills
-    if parsed_skills and parsed_library is None:
+    if parsed_skill_map and parsed_library is None:
         parsed_library = SkillLibrary()
-    if parsed_library is not None:
-        parsed_library.skills = {}
-        for row in parsed_skills:
-            skill = Skill(**row)
-            parsed_library.skills[skill.name] = skill
 
     # Validate RNG states on temporary generators before changing the live object.
     probe_rng, probe_exam_rng = random.Random(), random.Random()
@@ -182,6 +188,8 @@ def load_island_checkpoint(agent, path):
     agent.inducer = parsed_inducer
     agent.rng.setstate(probe_rng.getstate())
     agent.exam_rng.setstate(probe_exam_rng.getstate())
+    if parsed_library is not None:
+        parsed_library.skills = parsed_skill_map
     agent.transfer_skills = parsed_library
     agent.acts = tuple(state.pop("acts"))
     agent.memory = bool(state.pop("memory"))
