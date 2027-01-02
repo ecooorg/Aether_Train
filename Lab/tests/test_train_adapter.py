@@ -228,7 +228,9 @@ def test_runner_labels_transfer_evidence_by_actual_world_type():
     from aether_core.skills import SkillLibrary
 
     library = SkillLibrary()
-    run.set_transfer_library(library)
+    from island.rule_transfer import RuleLibrary
+    rules = RuleLibrary()
+    run.set_transfer_library(library, rules)
     try:
         near = run.make("learner", 51, run.w.Island(51), "train")
         far = far_run.make("learner", 52, far_run.FarIsland(52), "train")
@@ -239,8 +241,11 @@ def test_runner_labels_transfer_evidence_by_actual_world_type():
         assert near.transfer_skills is library
         assert far.transfer_skills is library
         assert late.transfer_skills is library
+        assert near.transfer_rules is rules
+        assert far.transfer_rules is rules
+        assert late.transfer_rules is rules
     finally:
-        run.set_transfer_library(None)
+        run.set_transfer_library(None, None)
 
 def test_daily_keep_restore_preserves_shared_transfer_library_identity():
     from aether_core.skills import SkillLibrary
@@ -257,13 +262,16 @@ def test_daily_keep_restore_preserves_shared_transfer_library_identity():
 
 def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
     from aether_core.skills import SkillLibrary
+    from island.rule_transfer import RuleLibrary
 
     source_world = run.w.Island(77)
     library = SkillLibrary()
     library.record("checkpoint-skill", {"night": False}, ("rest",),
                    {"utility": "positive-reward"}, True, "checkpoint-evidence",
                    evidence_domain="Island")
-    source = TrainIsland(77, transfer_skills=library)
+    rules = RuleLibrary()
+    rules.record("wet", (Thing(0, 0, 0),), (Thing(0, 0, 6),), "Island", "rule-proof")
+    source = TrainIsland(77, transfer_skills=library, transfer_rules=rules)
     first_senses = source_world.senses()
     first_action = source.act(first_senses)
     next_senses = source_world.step(first_action)
@@ -272,11 +280,13 @@ def test_complete_island_checkpoint_resumes_the_same_next_action(tmp_path):
 
     path = tmp_path / "island-state.json"
     source.save_checkpoint(path, {"world": "Island", "seed": 77})
-    restored = TrainIsland(77, transfer_skills=library)
+    restored = TrainIsland(77, transfer_skills=library, transfer_rules=rules)
     report = restored.load_checkpoint(path)
     assert report["loaded"]
     assert restored.transfer_skills is library
+    assert restored.transfer_rules is rules
     assert "checkpoint-skill" in library.skills
+    assert rules.predict("wet", (Thing(0, 0, 0),)) is None
     assert restored.inducer.predict("wet", (Thing(4, 3, 0),))[0] == (Thing(4, 3, 6),)
 
     expected = source.act(next_senses)
