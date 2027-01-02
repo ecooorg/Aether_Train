@@ -282,6 +282,10 @@ def test_risk_bounded_beam_planner_finds_and_resumes_multi_step_safe_route(tmp_p
         def __init__(self):
             self.state = "start"
 
+        def reset(self):
+            self.state = "start"
+            return self.state
+
         @property
         def actions(self):
             return actions[self.state]
