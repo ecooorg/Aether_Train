@@ -54,6 +54,12 @@ class LineageStore:
         if not isinstance(policy, dict) or not isinstance(skill_rows, list) or not isinstance(episode_rows, list):
             raise ValueError("Invalid lineage snapshot structure")
         parsed_skills = [Skill(**row) for row in skill_rows]
+        for skill in parsed_skills:
+            for stats in skill.evidence_stats.values():
+                if (not isinstance(stats, list) or len(stats) != 2
+                        or int(stats[0]) < 0 or int(stats[1]) < 0
+                        or int(stats[1]) > int(stats[0])):
+                    raise ValueError("Invalid lineage skill evidence statistics")
         parsed_episodes = [Observation(**payload) for payload in episode_rows]
         parsed_policy = {}
         for key, value in policy.items():
