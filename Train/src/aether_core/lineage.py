@@ -103,13 +103,18 @@ class LineageStore:
                         skill.name, dict(skill.preconditions), skill.action,
                         dict(skill.effects), skill.attempts, skill.successes,
                         list(dict.fromkeys(skill.provenance)), skill.scope, skill.domain,
-                        list(dict.fromkeys(skill.evidence_domains)))
+                        list(dict.fromkeys(skill.evidence_domains)),
+                        {source: list(stats) for source, stats in skill.evidence_stats.items()})
                 elif (current.preconditions, current.action, current.effects) == (skill.preconditions, skill.action, skill.effects):
                     current.attempts += skill.attempts
                     current.successes += skill.successes
                     current.provenance = list(dict.fromkeys(current.provenance + skill.provenance))
                     current.evidence_domains = list(dict.fromkeys(
                         current.evidence_domains + skill.evidence_domains))
+                    for source, stats in skill.evidence_stats.items():
+                        current_stats = current.evidence_stats.setdefault(source, [0, 0])
+                        current_stats[0] += stats[0]
+                        current_stats[1] += stats[1]
                     if current.scope != "global" or skill.scope != "global" or current.domain != skill.domain:
                         current.scope, current.domain = "local", None
                 else:
