@@ -79,7 +79,7 @@ class StrategicPlanner:
                         if best_goal is None or total_score > best_goal[2]:
                             best_goal = node
                         continue
-                    key = (depth, canonical(next_state))
+                    key = (depth, _state_key(next_state))
                     if total_score <= best_seen.get(key, float("-inf")):
                         continue
                     best_seen[key] = total_score
