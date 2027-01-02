@@ -2,9 +2,9 @@
 import copy
 import json
 import os
-from math import isfinite
 from hashlib import sha256
 from pathlib import Path
+from .learning import QLearner
 from .skills import Skill
 from .models import Observation, canonical
 from .memory import EpisodicMemory
@@ -62,28 +62,15 @@ class LineageStore:
                         or int(stats[1]) > int(stats[0])):
                     raise ValueError("Invalid lineage skill evidence statistics")
         parsed_episodes = [Observation(**payload) for payload in episode_rows]
-        parsed_policy = {}
-        for key, value in policy.items():
-            if not isinstance(key, str) or "\t" not in key:
-                raise ValueError("Invalid policy key in lineage snapshot")
-            numeric = float(value)
-            if not isfinite(numeric):
-                raise ValueError("Non-finite policy value in lineage snapshot")
-            parsed_policy[key] = numeric
-        return parsed_policy, parsed_skills, parsed_episodes
+        # The learner alone knows the form of its exported keys; here they are (state, action) pairs.
+        return QLearner.parse_policy(policy), parsed_skills, parsed_episodes
 
     def inherit(self, learner, skills, episodic=None):
         if not self.path.exists(): return False
         policy, parsed_skills, parsed_episodes = self._validated(self._read())
         # Inherit only missing Q entries; a child's local experience takes precedence.
         for key, value in policy.items():
-            if not isinstance(key, str) or "\t" not in key:
-                raise ValueError("invalid lineage policy key")
-            numeric = float(value)
-            if not isfinite(numeric):
-                raise ValueError("lineage policy values must be finite")
-            state, action = key.split("\t", 1)
-            learner.q.setdefault((state, action), numeric)
+            learner.q.setdefault(key, value)
         for skill in parsed_skills:
             current = skills.skills.get(skill.name)
             if current is None:
@@ -131,10 +118,7 @@ class LineageStore:
         merged_policy = {key: sum(values)/len(values) for key, values in policy_values.items()}
         # Preserve child-local policy values while filling entries from parent consensus.
         for key, value in merged_policy.items():
-            if not isinstance(key, str) or "\t" not in key:
-                raise ValueError("invalid merged lineage policy key")
-            state, action = key.split("\t", 1)
-            learner.q.setdefault((state, action), value)
+            learner.q.setdefault(key, value)
 
         merged_skills = {name: copy.deepcopy(skill) for name, skill in skills.skills.items()}
         conflicts = []

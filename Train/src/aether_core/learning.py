@@ -64,7 +64,9 @@ class QLearner:
         return {json.dumps([state, action], separators=(",", ":"), ensure_ascii=False): value
                 for (state, action), value in self.q.items()}
 
-    def import_policy(self, policy):
+    @staticmethod
+    def parse_policy(policy):
+        """(state, action) -> value of an exported policy, in the JSON or the legacy tab-separated form."""
         parsed = {}
         for key, value in policy.items():
             if not isinstance(key, str):
@@ -76,7 +78,7 @@ class QLearner:
             if (isinstance(decoded, list) and len(decoded) == 2
                     and isinstance(decoded[0], str)):
                 state, action = decoded
-                action = self._freeze_action(action)
+                action = QLearner._freeze_action(action)
             elif "\t" in key:
                 state, action = key.split("\t", 1)
             else:
@@ -85,7 +87,10 @@ class QLearner:
             if not math.isfinite(numeric):
                 raise ValueError("policy values must be finite")
             parsed[(state, action)] = numeric
-        self.q.update(parsed)
+        return parsed
+
+    def import_policy(self, policy):
+        self.q.update(self.parse_policy(policy))
 
 class CurriculumScheduler:
     def __init__(self): self.stats=defaultdict(lambda:[0,0.])

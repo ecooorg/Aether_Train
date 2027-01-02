@@ -68,8 +68,10 @@ def _predict_tree(node, row):
     return node[1], node[2]
 
 
-def _feature_tree(rows, labels, attrs):
-    for attr in attrs:
+def _feature_tree(rows, labels, attrs, own=None):
+    """`own` is the input place this output value came from: where several places would explain what was seen, a value
+    that stayed as it was explains it better than one copied from another feature."""
+    for attr in sorted(attrs, key=lambda attr: attr != own):
         if all(label == row[attr] for row, label in zip(rows, labels)):
             return ("copy", attr, 1.0)
     if len(set(labels)) == 1:
@@ -126,7 +128,7 @@ class TransitionInducer:
             feature_models = []
             for feature in range(3):
                 labels = [out[slot][feature] if out[slot] is not None else None for _, out in samples]
-                feature_models.append(_feature_tree(rows, labels, attrs))
+                feature_models.append(_feature_tree(rows, labels, attrs, own=3 * slot + feature))
             models.append((presence, tuple(feature_models)))
         self._cache[verb] = tuple(models)
         return self._cache[verb]
@@ -530,7 +532,8 @@ class TrainIsland:
             return move or ("rest",)
         return None
 
-    def _experiment_actions(self, senses):
+    def _experiment_actions(self, senses, tried=False):
+        """Transformations that can be made here and now; those already tried only with `tried`."""
         bag = senses["bag"]
         occupied = [i for i, item in enumerate(bag) if item is not None]
         actions = []
@@ -545,12 +548,12 @@ class TrainIsland:
                 if verb == "smelt" and not senses.get("kiln", False):
                     continue
                 inputs = (bag[i],)
-                if not self.inducer.tried(verb, inputs):
+                if tried or not self.inducer.tried(verb, inputs):
                     actions.append((verb, i))
         for n, i in enumerate(occupied):
             for j in occupied[n+1:]:
                 for verb in TWO_HANDED:
-                    if not self.inducer.tried(verb, (bag[i], bag[j])):
+                    if tried or not self.inducer.tried(verb, (bag[i], bag[j])):
                         actions.append((verb, i, j))
         return actions
 
@@ -755,8 +758,10 @@ class TrainIsland:
                     if "state" in skill.preconditions
                     else all(self._transfer_features(senses, skill.action).get(key) == value
                              for key, value in skill.preconditions.items()))]
+        # A preregistered experiment may repeat what was tried before: what counts is that the act can be done here.
         probe = (self.core.choose_experimental_action(
-                    experiment_id, state, actions, safe_actions, max_experiment_risk)
+                    experiment_id, state, list(dict.fromkeys(
+                        [*actions, *self._experiment_actions(senses, tried=True)])), safe_actions, max_experiment_risk)
                  if experiment_id is not None and survival_action is None else None)
         if survival_action is not None:
             chosen = survival_action
