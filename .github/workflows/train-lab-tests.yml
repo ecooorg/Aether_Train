@@ -41,7 +41,7 @@ jobs:
 
   lab:
     needs: cancel-obsolete
-    if: ${{ always() && (needs.cancel-obsolete.result == 'success' || needs.cancel-obsolete.result == 'skipped') }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
