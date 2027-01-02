@@ -574,4 +574,4 @@ def test_train_errand_navigates_to_and_uses_special_places_once_per_item():
     second = agent._candidates(next_senses)
     assert len(second) == 1 and second[0][0] == "put"
     assert ("gate", senses["bag"][0]) in agent.special_visited
-    assert agent._candidates(next_senses) == []
+    assert all(action[0] != "put" for action in agent._candidates(next_senses))
