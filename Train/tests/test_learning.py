@@ -192,3 +192,13 @@ def test_skill_promotion_is_evidence_gated_and_explicit():
     library.record("candidate", {"x": 1}, "act", {"y": 2}, True, "trial-9")
     assert library.promote("candidate", min_attempts=10)["promoted"]
     assert library.skills["candidate"].scope == "global"
+
+
+def test_promoted_skill_keeps_global_scope_when_more_evidence_arrives():
+    library = SkillLibrary()
+    for index in range(5):
+        library.record("portable", {"x": 1}, "act", {"y": 2}, True, f"e-{index}")
+    assert library.promote("portable", min_attempts=5)["promoted"]
+    library.record("portable", {"x": 1}, "act", {"y": 2}, True, "e-5")
+    assert library.skills["portable"].scope == "global"
+    assert library.skills["portable"].attempts == 6
