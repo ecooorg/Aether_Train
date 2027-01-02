@@ -173,12 +173,14 @@ class TrainIsland:
     acts = tuple(VERBS)
 
     def __init__(self, seed: int, memory: bool = True, noise_guard: bool = True,
-                 goals: str = "own", rote: bool = False, transfer_skills=None,\n                 transfer_domain: str = "near"):
+                 goals: str = "own", rote: bool = False, transfer_skills=None,
+                 transfer_domain: str = "near"):
         self.seed = int(seed)
         self.rng = random.Random(f"train-island:{seed}")
         self.exam_rng = random.Random(f"train-island-exam:{seed}")
         self.core = TrainAgent(seed=seed)
         self.transfer_skills = transfer_skills
+        self.transfer_domain = str(transfer_domain)
         self.inducer = TransitionInducer()
         self.memory = bool(memory)
         self.noise_guard = bool(noise_guard)
