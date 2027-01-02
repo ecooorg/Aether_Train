@@ -606,8 +606,20 @@ def test_model_based_novelty_prioritizes_unexplored_transformations():
 def test_forgetful_control_forgets_models_but_keeps_world_and_body_history():
     agent = TrainIsland(171, memory=False)
     agent.day = 1
-    cell = (6, 6)
+    senses = run.w.Island(171).senses() | {
+        "day": 2,
+        "step": 1,
+        "strength": 100,
+        "damage": 0,
+        "night": False,
+        "bag": [None, None, None, None, None],
+        "offers": (),
+    }
+    x, y = senses["at"]
+    cell = (1 if x > run.w.SIZE // 2 else run.w.SIZE - 2,
+            1 if y > run.w.SIZE // 2 else run.w.SIZE - 2)
     label = ("thing", Thing(1, 2, 3))
+    senses = senses | {"seen": {cell: label}}
     agent.seen[cell] = label
     agent.aim = (cell, 100)
     agent.special_visited.add(("gate", Thing(2, 1, 0)))
@@ -616,16 +628,6 @@ def test_forgetful_control_forgets_models_but_keeps_world_and_body_history():
     agent.moves = 12
     agent.inducer.record("heat", (Thing(1, 2, 3),), (Thing(1, 2, 4),))
     agent.core.learner.q[("old", "memory")] = 9.0
-    senses = run.w.Island(171).senses() | {
-        "day": 2,
-        "step": 1,
-        "strength": 100,
-        "damage": 0,
-        "night": False,
-        "bag": [None, None, None, None, None],
-        "seen": {cell: label},
-        "offers": (),
-    }
     agent.act(senses)
     assert agent.inducer.samples == {}
     assert agent.food == {}
