@@ -224,3 +224,15 @@ def test_runner_labels_transfer_evidence_by_actual_world_type():
     assert near.transfer_domain == "Island"
     assert far.transfer_domain == "FarIsland"
     assert late.transfer_domain == "LateIsland"
+
+def test_daily_keep_restore_preserves_shared_transfer_library_identity():
+    from aether_core.skills import SkillLibrary
+
+    library = SkillLibrary()
+    agent = TrainIsland(61, transfer_skills=library)
+    kept = agent.keep()
+    library.record("shared", {"night": False}, ("rest",), {"utility": "positive-reward"},
+                   True, "external-evidence", evidence_domain="Island")
+    agent.restore(kept)
+    assert agent.transfer_skills is library
+    assert "shared" in agent.transfer_skills.skills
